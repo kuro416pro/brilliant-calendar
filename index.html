@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRILLI@NT Calendar</title>
+<style>
+:root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.del{color:#b3261e}
+input,select,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
+#login{max-width:340px;margin:14vh auto;padding:24px;background:var(--card);border-radius:14px;border:1px solid var(--line)}
+#login h1{font-size:20px;margin:0 0 4px}
+#login .row{display:flex;gap:8px;margin-top:14px}#login .row button{flex:1}
+#err{color:#b3261e;font-size:13px;min-height:20px;margin-top:8px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+header h2{margin:0 auto 0 6px;font-size:18px}
+header .sp{flex:1}
+#grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.wd{background:var(--card);text-align:center;font-size:12px;padding:6px 0;color:var(--sub)}
+.cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
+.cell.out{background:#f8fafb}.cell.out .n{opacity:.4}
+.n{display:inline-block;min-width:22px;text-align:center;font-size:12px;border-radius:11px;padding:0 3px}
+.cell.today .n{background:var(--acc);color:#fff}
+.sun .n{color:#c0392b}.sat .n{color:#2468b0}.today .n{color:#fff}
+.ev{font-size:11px;line-height:1.3;margin-top:2px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.all{color:var(--t,#fff)}
+.ev.timed{border:1.5px solid;background:#fff;color:var(--ink)}
+dialog{border:0;border-radius:14px;padding:18px;width:min(440px,94vw);max-height:92vh;color:var(--ink)}
+dialog::backdrop{background:rgba(20,30,40,.45)}
+dialog h3{margin:0 0 4px;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip input{position:absolute;opacity:0;width:0}
+.chip span{display:inline-block;padding:4px 12px;border:2px solid var(--c);border-radius:16px;font-size:13px;cursor:pointer}
+.chip input:checked+span{background:var(--c);color:var(--t,#fff)}
+.chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.times{display:flex;gap:8px;align-items:center}
+.acts{display:flex;gap:8px;margin-top:18px}.acts .sp{flex:1}
+.trow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.trow input[type=color]{width:42px;padding:2px;height:34px}.trow span{flex:1}
+.hint{font-size:13px;color:var(--sub)}
+@media (max-width:600px){
+  body{font-size:14px}
+  input,select,textarea{font-size:16px}
+  header{flex-wrap:wrap;gap:6px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+  header h2{flex:0 0 100%;order:-1;margin:0;font-size:17px}
+  header button{padding:6px 9px;font-size:13px}
+  #bTabs{margin-left:auto}
+  .wd{font-size:11px;padding:4px 0}
+  .cell{min-height:78px;padding:2px}
+  .n{font-size:11px;min-width:20px}
+  .ev{font-size:10px;line-height:1.25;padding:1px 3px;margin-top:1px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+  dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:16px 16px 0 0;max-height:94vh;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  #login{margin:8vh 16px}
+  .trow{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>BRILLI@NT Calendar</h1>
+  <div class="hint">メールアドレスとパスワードでログイン</div>
+  <label class="f">メールアドレス</label><input id="em" type="email" autocomplete="username">
+  <label class="f">パスワード(6文字以上)</label><input id="pw" type="password" autocomplete="current-password">
+  <div id="err"></div>
+  <div class="row"><button class="pri" id="bLogin">ログイン</button><button id="bSign">新規登録</button></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button id="prev" aria-label="前の月">‹</button>
+    <button id="next" aria-label="次の月">›</button>
+    <h2 id="ttl"></h2>
+    <button id="today">今日</button>
+    <button id="bTabs">タブ管理</button>
+    <button id="bOut">ログアウト</button>
+  </header>
+  <div id="grid"></div>
+</div>
+
+<dialog id="evDlg">
+  <form id="evForm">
+    <h3 id="evHead">予定を追加</h3>
+    <label class="f">予定名</label><input id="fTitle" required>
+    <label class="f">場所</label><input id="fPlace">
+    <label class="f">日付</label><input id="fDate" type="date" required>
+    <label class="f"><input id="fAll" type="checkbox" style="width:auto;margin-right:6px">終日</label>
+    <div id="timeRow" class="times"><input id="fStart" type="time"><span>〜</span><input id="fEnd" type="time"></div>
+    <label class="f">第1タブ(必須)</label><div id="t1" class="chips"></div>
+    <label class="f">第2タブ(複数選択可・色が決まります)</label><div id="t2" class="chips"></div>
+    <label class="f">コメント</label><textarea id="fComment" rows="3"></textarea>
+    <div class="hint" id="evMeta" style="margin-top:8px"></div>
+    <div class="acts"><button type="button" class="del" id="bDel">削除</button><span class="sp"></span><button type="button" id="evClose">閉じる</button><button class="pri" type="submit">保存</button></div>
+  </form>
+</dialog>
+
+<dialog id="tabDlg">
+  <h3>タブ管理</h3>
+  <div id="tabList"></div>
+  <button id="seed" class="pri" hidden style="margin-top:10px;width:100%">初期タブ(公式・非公式 / アイマス各ブランド)を登録</button>
+  <label class="f">タブを追加</label>
+  <div class="trow">
+    <select id="nLv" style="width:auto"><option value="1">第1タブ</option><option value="2">第2タブ</option></select>
+    <input id="nName" placeholder="タブ名"><input id="nColor" type="color" value="#2f5d8a">
+    <button class="pri" id="bAddTab">追加</button>
+  </div>
+  <div class="acts"><span class="sp"></span><button id="tabClose">閉じる</button></div>
+</dialog>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+// ▼▼ Firebase設定(設定済み) ▼▼
+const firebaseConfig = {
+  apiKey: "AIzaSyDB-e4SbRwEHX7y6PuSz22LzPKTghqAnvg",
+  authDomain: "brilliant-calendar.firebaseapp.com",
+  projectId: "brilliant-calendar",
+  storageBucket: "brilliant-calendar.firebasestorage.app",
+  messagingSenderId: "253023708436",
+  appId: "1:253023708436:web:d23ce74fe81337113f0e01"
+};
+// ▲▲ ここまで ▲▲
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app), db = getFirestore(app);
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let user = null, tabs = [], events = [], unsubs = [], editId = null, cur = new Date();
+cur.setDate(1);
+
+/* ---------- ログイン ---------- */
+const errMsg = c => ({
+  "auth/invalid-credential":"メールアドレスかパスワードが違います",
+  "auth/invalid-email":"メールアドレスの形式が正しくありません",
+  "auth/weak-password":"パスワードは6文字以上にしてください",
+  "auth/email-already-in-use":"このメールアドレスは登録済みです",
+  "auth/operation-not-allowed":"新規登録は現在受け付けていません"
+}[c] || "エラー: " + c);
+async function doAuth(fn) {
+  $("#err").textContent = "";
+  try { await fn(auth, $("#em").value.trim(), $("#pw").value); }
+  catch (e) { $("#err").textContent = errMsg(e.code); }
+}
+$("#bLogin").onclick = () => doAuth(signInWithEmailAndPassword);
+$("#bSign").onclick = () => doAuth(createUserWithEmailAndPassword);
+$("#bOut").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, u => {
+  user = u;
+  $("#login").hidden = !!u; $("#app").hidden = !u;
+  unsubs.forEach(f => f()); unsubs = [];
+  if (!u) return;
+  // リアルタイム同期
+  unsubs.push(onSnapshot(collection(db, "tabs"), s => {
+    tabs = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b) => (a.order||0) - (b.order||0));
+    render(); renderTabList();
+  }));
+  unsubs.push(onSnapshot(collection(db, "events"), s => {
+    events = s.docs.map(d => ({id: d.id, ...d.data()}));
+    render();
+  }));
+});
+
+/* ---------- カレンダー描画 ---------- */
+const tabById = id => tabs.find(t => t.id === id);
+// 文字色(背景の明るさで白/黒を切替)
+const textOn = hex => { const n = parseInt(hex.slice(1), 16); return (0.299*(n>>16) + 0.587*(n>>8&255) + 0.114*(n&255)) > 150 ? "#1c2630" : "#fff"; };
+// 予定の色: 第2タブの色(複数なら並べる)、なければ第1タブの色
+function evColors(e) {
+  const cs = (e.tab2 || []).map(i => tabById(i)?.color).filter(Boolean);
+  if (!cs.length) { const c = tabById(e.tab1)?.color; if (c) cs.push(c); }
+  return cs.length ? cs : ["#8a96a3"];
+}
+function render() {
+  const y = cur.getFullYear(), m = cur.getMonth();
+  $("#ttl").textContent = `${y}年${m+1}月`;
+  const first = new Date(y, m, 1), lead = first.getDay();
+  const total = Math.ceil((lead + new Date(y, m+1, 0).getDate()) / 7) * 7;
+  const todayS = ymd(new Date());
+  let h = "日月火水木金土".split("").map(w => `<div class="wd">${w}</div>`).join("");
+  for (let i = 0; i < total; i++) {
+    const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
+    const evs = events.filter(e => e.date === s)
+      .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
+      evs.map(e => {
+        const cs = evColors(e), c = cs[0];
+        const bg = cs.length > 1 ? `linear-gradient(90deg,${cs.join(",")})` : c;
+        return e.allDay
+          ? `<div class="ev all" data-id="${e.id}" style="background:${bg};--t:${textOn(c)}">${esc(e.title)}</div>`
+          : `<div class="ev timed" data-id="${e.id}" style="border-color:${c}">${esc(e.start||"")} ${esc(e.title)}</div>`;
+      }).join("") + `</div>`;
+  }
+  $("#grid").innerHTML = h;
+}
+$("#prev").onclick = () => { cur.setMonth(cur.getMonth()-1); render(); };
+$("#next").onclick = () => { cur.setMonth(cur.getMonth()+1); render(); };
+$("#today").onclick = () => { cur = new Date(); cur.setDate(1); render(); };
+$("#grid").onclick = e => {
+  const ev = e.target.closest(".ev");
+  if (ev) return openEvent(ev.dataset.id);
+  const c = e.target.closest(".cell");
+  if (c) openEvent(null, c.dataset.d);
+};
+
+/* ---------- 予定ポップアップ ---------- */
+function chips(level, name, type, selected) {
+  const list = tabs.filter(t => t.level === level);
+  if (!list.length) return `<span class="hint">タブがありません。「タブ管理」から追加してください</span>`;
+  return list.map(t => `<label class="chip" style="--c:${t.color};--t:${textOn(t.color)}"><input type="${type}" name="${name}" value="${t.id}"${selected.includes(t.id)?" checked":""}><span>${esc(t.name)}</span></label>`).join("");
+}
+function openEvent(id, date) {
+  editId = id;
+  const e = id ? events.find(x => x.id === id) : null;
+  if (id && !e) return;
+  $("#evHead").textContent = e ? "予定を編集" : "予定を追加";
+  $("#fTitle").value = e?.title || "";
+  $("#fPlace").value = e?.place || "";
+  $("#fDate").value = e?.date || date;
+  $("#fAll").checked = e ? !!e.allDay : true;
+  $("#fStart").value = e?.start || "09:00";
+  $("#fEnd").value = e?.end || "10:00";
+  $("#fComment").value = e?.comment || "";
+  $("#t1").innerHTML = chips(1, "t1", "radio", e ? [e.tab1] : []);
+  $("#t2").innerHTML = chips(2, "t2", "checkbox", e?.tab2 || []);
+  $("#evMeta").textContent = e?.createdBy ? `作成: ${e.createdBy}` : "";
+  $("#bDel").hidden = !e;
+  toggleTime();
+  $("#evDlg").showModal();
+}
+const toggleTime = () => $("#timeRow").hidden = $("#fAll").checked;
+$("#fAll").onchange = toggleTime;
+$("#evClose").onclick = () => $("#evDlg").close();
+
+$("#evForm").onsubmit = async ev => {
+  ev.preventDefault();
+  const t1 = document.querySelector("input[name=t1]:checked")?.value;
+  if (!t1) return alert("第1タブを選択してください");
+  const allDay = $("#fAll").checked;
+  const data = {
+    title: $("#fTitle").value.trim(), place: $("#fPlace").value.trim(),
+    date: $("#fDate").value, allDay,
+    start: allDay ? "" : $("#fStart").value, end: allDay ? "" : $("#fEnd").value,
+    tab1: t1, tab2: [...document.querySelectorAll("input[name=t2]:checked")].map(i => i.value),
+    comment: $("#fComment").value.trim(),
+    updatedBy: user.email, updatedAt: serverTimestamp()
+  };
+  try {
+    if (editId) await setDoc(doc(db, "events", editId), data, {merge: true});
+    else await addDoc(collection(db, "events"), {...data, createdBy: user.email, createdAt: serverTimestamp()});
+    $("#evDlg").close();
+  } catch (e) { alert("保存に失敗しました: " + e.code); }
+};
+$("#bDel").onclick = async () => {
+  if (!editId || !confirm("この予定を削除しますか?")) return;
+  await deleteDoc(doc(db, "events", editId));
+  $("#evDlg").close();
+};
+
+/* ---------- タブ管理 ---------- */
+function renderTabList() {
+  const row = t => `<div class="trow"><input type="color" value="${t.color}" data-c="${t.id}"><span>${esc(t.name)}</span><button class="del" data-x="${t.id}">削除</button></div>`;
+  const part = (lv, label) => `<label class="f">${label}</label>` + (tabs.filter(t => t.level === lv).map(row).join("") || `<div class="hint">まだありません</div>`);
+  $("#seed").hidden = tabs.length > 0;
+  $("#tabList").innerHTML = part(1, "第1タブ") + part(2, "第2タブ");
+}
+$("#bTabs").onclick = () => { renderTabList(); $("#tabDlg").showModal(); };
+const SEED = [
+  [1,"公式","#000000"],[1,"非公式","#000000"],
+  [2,"IM@S","#ff74b8"],[2,"765AS","#f34f6d"],[2,"Cinderella Girls","#2681c8"],
+  [2,"MILLION LIVE","#ffc30b"],[2,"SideM","#0fbe94"],[2,"SHINY COLORS","#8dbbff"],
+  [2,"学園アイドルマスター","#f39800"],[2,"876","#ffa1f2"],[2,"961","#000000"],[2,"EX","#656a75"]
+];
+$("#seed").onclick = async () => {
+  // IDを固定しているので、二重に押しても重複しない
+  await Promise.all(SEED.map(([level, name, color], i) =>
+    setDoc(doc(db, "tabs", `seed-${i}`), {level, name, color, order: i})));
+};
+$("#tabClose").onclick = () => $("#tabDlg").close();
+$("#bAddTab").onclick = async () => {
+  const name = $("#nName").value.trim(); if (!name) return;
+  await addDoc(collection(db, "tabs"), {level: Number($("#nLv").value), name, color: $("#nColor").value, order: Date.now()});
+  $("#nName").value = "";
+};
+$("#tabList").onclick = async e => {
+  const id = e.target.dataset.x;
+  if (id && confirm("このタブを削除しますか?(予定は残ります)")) await deleteDoc(doc(db, "tabs", id));
+};
+$("#tabList").onchange = e => {
+  if (e.target.dataset.c) setDoc(doc(db, "tabs", e.target.dataset.c), {color: e.target.value}, {merge: true});
+};
+</script>
+</body>
+</html>
