@@ -49,6 +49,21 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .rs button.on[data-s=maybe]{background:#b88400;border-color:#b88400}
 .rs button.on[data-s=no]{background:#c0392b;border-color:#c0392b}
 .hint{font-size:13px;color:var(--sub)}
+#dBody h3{font-size:18px;margin:0 0 4px}
+.dr{display:flex;gap:10px;margin-top:10px}
+.dr b{flex:0 0 64px;font-weight:600;color:var(--sub);font-size:13px;padding-top:2px}
+.dr>div{flex:1;min-width:0;word-break:break-word}
+.tg{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;margin:0 4px 4px 0}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+#day{max-width:760px;margin:0 auto;padding:14px 12px calc(28px + env(safe-area-inset-bottom))}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dh h3{margin:0;font-size:17px}
+.it{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;cursor:pointer}
+.it .bar{width:5px;border-radius:3px;flex:none}
+.it .tm{flex:0 0 46px;font-size:13px;line-height:1.35;color:var(--sub)}
+.it .bd{flex:1;min-width:0}
+.it .tt{font-weight:600;word-break:break-word}
+.it .sb{font-size:13px;color:var(--sub);margin-top:2px;word-break:break-word}
 @media (max-width:600px){
   body{font-size:14px}
   input,select,textarea{font-size:16px}
@@ -86,6 +101,10 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <button id="bOut">ログアウト</button>
   </header>
   <div id="grid"></div>
+  <section id="day">
+    <div class="dh"><h3 id="dayTtl"></h3><button class="pri" id="bAdd">＋ 予定を追加</button></div>
+    <div id="dayList"></div>
+  </section>
 </div>
 
 <dialog id="evDlg">
@@ -99,12 +118,18 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <label class="f">第1タブ(必須)</label><div id="t1" class="chips"></div>
     <label class="f">第2タブ(複数選択可・色が決まります)</label><div id="t2" class="chips"></div>
     <label class="f">コメント</label><textarea id="fComment" rows="3"></textarea>
-    <label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label>
-    <div class="rs" id="rs"></div>
-    <div class="hint" id="rsList" style="margin-top:6px"></div>
+    <div id="rsBox"><label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label><div class="rs" id="rs"></div></div>
     <div class="hint" id="evMeta" style="margin-top:8px"></div>
     <div class="acts"><button type="button" class="del" id="bDel">削除</button><span class="sp"></span><button type="button" id="evClose">閉じる</button><button class="pri" type="submit">保存</button></div>
   </form>
+</dialog>
+
+<dialog id="detDlg">
+  <div id="dBody"></div>
+  <label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label>
+  <div class="rs" id="dRs"></div>
+  <div class="hint" id="dRsList" style="margin-top:6px"></div>
+  <div class="acts"><span class="sp"></span><button type="button" id="dClose">閉じる</button><button type="button" class="pri" id="bEdit">編集する</button></div>
 </dialog>
 
 <script type="module">
@@ -143,7 +168,7 @@ const dc = h => isDark() && lum(h) < 60 ? "#5c5c5c" : h;       // ダークモ�
 const textOn = h => lum(h) > 150 ? "#1c2630" : "#fff";
 const myName = () => (user.email || "").split("@")[0];
 
-let user = null, events = [], unsub = null, editId = null, pendingRsvp = null, cur = new Date();
+let user = null, events = [], unsub = null, editId = null, pendingRsvp = null, viewId = null, selDate = ymd(new Date()), cur = new Date();
 cur.setDate(1);
 
 /* ---------- テーマ ---------- */
@@ -201,7 +226,7 @@ function render() {
     const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
     const evs = events.filter(e => e.date === s)
       .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
-    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
+    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===selDate?" sel":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
       evs.map(e => {
         const cs = evColors(e), c = cs[0];
         const yes = Object.values(e.rsvp || {}).filter(v => v.s === "yes").length;
@@ -213,16 +238,18 @@ function render() {
       }).join("") + `</div>`;
   }
   $("#grid").innerHTML = h;
-  if ($("#evDlg").open && editId) renderRsvp();
+  renderDay();
+  if ($("#detDlg").open && viewId) renderDetail();
 }
 $("#prev").onclick = () => { cur.setMonth(cur.getMonth()-1); render(); };
 $("#next").onclick = () => { cur.setMonth(cur.getMonth()+1); render(); };
 $("#today").onclick = () => { cur = new Date(); cur.setDate(1); render(); };
 $("#grid").onclick = e => {
-  const ev = e.target.closest(".ev");
-  if (ev) return openEvent(ev.dataset.id);
   const c = e.target.closest(".cell");
-  if (c) openEvent(null, c.dataset.d);
+  if (!c) return;
+  selDate = c.dataset.d; render();          // 日付を選ぶと、下にその日の予定を表示
+  const ev = e.target.closest(".ev");
+  if (ev) openDetail(ev.dataset.id);
 };
 
 /* ---------- 予定ポップアップ ---------- */
@@ -248,31 +275,67 @@ function openEvent(id, date) {
   $("#t2").innerHTML = chips(2, "t2", "checkbox", e?.tab2 || []);
   $("#evMeta").textContent = e?.createdBy ? `作成: ${e.createdBy}` : "";
   $("#bDel").hidden = !e;
-  toggleTime(); renderRsvp();
+  toggleTime(); $("#rsBox").hidden = !!id; renderRsvp();
   $("#evDlg").showModal();
 }
 const toggleTime = () => $("#timeRow").hidden = $("#fAll").checked;
 $("#fAll").onchange = toggleTime;
-$("#evClose").onclick = () => $("#evDlg").close();
+$("#evClose").onclick = () => { $("#evDlg").close(); if (editId) openDetail(editId); };
+
+/* ---------- 選択した日の予定(下の一覧) ---------- */
+function renderDay() {
+  const d = new Date(selDate + "T00:00");
+  $("#dayTtl").textContent = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})`;
+  const evs = events.filter(e => e.date === selDate)
+    .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+  $("#dayList").innerHTML = evs.length ? evs.map(e => {
+    const cs = evColors(e), bg = cs.length > 1 ? `linear-gradient(${cs.join(",")})` : cs[0];
+    const yes = Object.values(e.rsvp || {}).filter(v => v.s === "yes").length;
+    const tabs = [e.tab1, ...(e.tab2 || [])].map(tabById).filter(Boolean).map(t => esc(t.name)).join(" / ");
+    const sub = [e.place && esc(e.place), tabs, yes && `👤${yes}`].filter(Boolean).join("　");
+    const tm = e.allDay ? "終日" : `${esc(e.start || "")}${e.end ? `<br>${esc(e.end)}` : ""}`;
+    return `<div class="it" data-id="${e.id}"><div class="bar" style="background:${bg}"></div><div class="tm">${tm}</div><div class="bd"><div class="tt">${esc(e.title)}</div><div class="sb">${sub}</div></div></div>`;
+  }).join("") : `<div class="hint" style="margin-top:12px">この日の予定はありません</div>`;
+}
+$("#dayList").onclick = e => { const it = e.target.closest(".it"); if (it) openDetail(it.dataset.id); };
+$("#bAdd").onclick = () => openEvent(null, selDate);
+
+/* ---------- 詳細表示 ---------- */
+const row = (k, v) => `<div class="dr"><b>${k}</b><div>${v}</div></div>`;
+function openDetail(id) { viewId = id; renderDetail(); if (viewId && !$("#detDlg").open) $("#detDlg").showModal(); }
+function renderDetail() {
+  const e = events.find(x => x.id === viewId);
+  if (!e) { viewId = null; $("#detDlg").close(); return; }
+  const d = new Date(e.date + "T00:00");
+  const when = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]}) ` +
+    (e.allDay ? "終日" : `${esc(e.start)}${e.end ? " 〜 " + esc(e.end) : ""}`);
+  const tg = [e.tab1, ...(e.tab2 || [])].map(tabById).filter(Boolean).map(t => {
+    const c = dc(t.color); return `<span class="tg" style="background:${c};color:${textOn(c)}">${esc(t.name)}</span>`;
+  }).join("");
+  $("#dBody").innerHTML = `<h3>${esc(e.title)}</h3>` + row("日時", when) +
+    (e.place ? row("場所", esc(e.place)) : "") + row("タブ", tg) +
+    (e.comment ? row("コメント", `<span style="white-space:pre-wrap">${esc(e.comment)}</span>`) : "") +
+    (e.createdBy ? `<div class="hint" style="margin-top:10px">作成: ${esc(e.createdBy)}</div>` : "");
+  const map = e.rsvp || {};
+  $("#dRs").innerHTML = rsButtons(map[user.uid]?.s);
+  $("#dRsList").innerHTML = rsNames(map);
+}
+$("#dClose").onclick = () => $("#detDlg").close();
+$("#bEdit").onclick = () => { const id = viewId; $("#detDlg").close(); openEvent(id); };
 
 /* ---------- 参加可否 ---------- */
-const myRsvp = () => editId ? events.find(x => x.id === editId)?.rsvp?.[user.uid]?.s : pendingRsvp;
-function renderRsvp() {
-  const map = (editId && events.find(x => x.id === editId)?.rsvp) || {}, my = myRsvp();
-  $("#rs").innerHTML = Object.entries(RS).map(([k, l]) => `<button type="button" data-s="${k}" class="${my===k?"on":""}">${l}</button>`).join("");
-  $("#rsList").innerHTML = editId
-    ? Object.entries(RS).map(([k, l]) => {
-        const ns = Object.values(map).filter(v => v.s === k).map(v => esc(v.n));
-        return ns.length ? `${l}(${ns.length}): ${ns.join("、")}` : "";
-      }).filter(Boolean).join("<br>") || "まだ回答がありません"
-    : "";
-}
-$("#rs").onclick = async e => {
-  const s = e.target.dataset.s; if (!s) return;
-  const next = myRsvp() === s ? null : s;
-  if (!editId) { pendingRsvp = next; return renderRsvp(); }   // 新規作成中は保存時にまとめて登録
+const rsButtons = my => Object.entries(RS).map(([k, l]) => `<button type="button" data-s="${k}" class="${my===k?"on":""}">${l}</button>`).join("");
+const rsNames = map => Object.entries(RS).map(([k, l]) => {
+  const ns = Object.values(map).filter(v => v.s === k).map(v => esc(v.n));
+  return ns.length ? `${l}(${ns.length}): ${ns.join("、")}` : "";
+}).filter(Boolean).join("<br>") || "まだ回答がありません";
+function renderRsvp() { $("#rs").innerHTML = rsButtons(pendingRsvp); }   // 新規作成フォーム用(保存時にまとめて登録)
+$("#rs").onclick = e => { const s = e.target.dataset.s; if (!s) return; pendingRsvp = pendingRsvp === s ? null : s; renderRsvp(); };
+$("#dRs").onclick = async e => {
+  const s = e.target.dataset.s; if (!s || !viewId) return;
+  const cur = events.find(x => x.id === viewId)?.rsvp?.[user.uid]?.s;
   try {
-    await updateDoc(doc(db, "events", editId), {[`rsvp.${user.uid}`]: next ? {s: next, n: myName()} : deleteField()});
+    await updateDoc(doc(db, "events", viewId), {[`rsvp.${user.uid}`]: cur === s ? deleteField() : {s, n: myName()}});
   } catch (err) { alert("更新に失敗しました: " + err.code); }
 };
 
@@ -297,6 +360,7 @@ $("#evForm").onsubmit = async ev => {
       rsvp: pendingRsvp ? {[user.uid]: {s: pendingRsvp, n: myName()}} : {}
     });
     $("#evDlg").close();
+    if (editId) openDetail(editId);
   } catch (e) { alert("保存に失敗しました: " + e.code); }
 };
 $("#bDel").onclick = async () => {
