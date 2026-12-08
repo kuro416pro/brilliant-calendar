@@ -31,6 +31,7 @@ header h2{margin:0 auto 0 6px;font-size:18px}
 .cell.today .n{background:var(--acc);color:var(--onacc)}
 .ev{font-size:11px;line-height:1.3;margin-top:2px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.all{color:var(--t,#fff)}
+.cnt{display:inline-block;margin-right:3px;padding:0 5px;border-radius:8px;font-size:.9em;background:rgba(128,128,128,.28);color:inherit}
 .ev.timed{border:1.5px solid;background:var(--card);color:var(--ink)}
 dialog{border:0;border-radius:14px;padding:18px;width:min(440px,94vw);max-height:92vh;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -203,10 +204,12 @@ function render() {
     h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
       evs.map(e => {
         const cs = evColors(e), c = cs[0];
+        const yes = Object.values(e.rsvp || {}).filter(v => v.s === "yes").length;
+        const cnt = yes ? `<span class="cnt">👤${yes}</span>` : "";
         const bg = cs.length > 1 ? `linear-gradient(90deg,${cs.join(",")})` : c;
         return e.allDay
-          ? `<div class="ev all" data-id="${e.id}" style="background:${bg};--t:${textOn(c)}">${esc(e.title)}</div>`
-          : `<div class="ev timed" data-id="${e.id}" style="border-color:${c}">${esc(e.start||"")} ${esc(e.title)}</div>`;
+          ? `<div class="ev all" data-id="${e.id}" style="background:${bg};--t:${textOn(c)}">${cnt}${esc(e.title)}</div>`
+          : `<div class="ev timed" data-id="${e.id}" style="border-color:${c}">${esc(e.start||"")} ${cnt}${esc(e.title)}</div>`;
       }).join("") + `</div>`;
   }
   $("#grid").innerHTML = h;
