@@ -54,8 +54,12 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .dr b{flex:0 0 64px;font-weight:600;color:var(--sub);font-size:13px;padding-top:2px}
 .dr>div{flex:1;min-width:0;word-break:break-word}
 .tg{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;margin:0 4px 4px 0}
+.rs button.on[data-w]{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .cell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
-#day{max-width:760px;margin:0 auto;padding:14px 12px calc(28px + env(safe-area-inset-bottom))}
+#app{max-width:920px;margin:0 auto;padding:0 16px}
+#app header{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
+#grid{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#day{padding:14px 2px calc(28px + env(safe-area-inset-bottom))}
 .dh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dh h3{margin:0;font-size:17px}
 .it{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;cursor:pointer}
@@ -76,6 +80,10 @@ dialog h3{margin:0 0 4px;font-size:17px}
   .n{font-size:11px;min-width:20px}
   .ev{font-size:10px;line-height:1.25;padding:1px 3px;margin-top:1px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
   dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:16px 16px 0 0;max-height:94vh;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  #app{padding:0}
+  #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
+  #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
+  #day{padding-left:12px;padding-right:12px}
   #login{margin:8vh 16px}
 }
 </style>
@@ -98,7 +106,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <h2 id="ttl"></h2>
     <button id="today">今日</button>
     <button id="bTheme">ダーク</button>
-    <button id="bName">表示名</button>
+    <button id="bName">設定</button>
     <button id="bOut">ログアウト</button>
   </header>
   <div id="grid"></div>
@@ -126,10 +134,11 @@ dialog h3{margin:0 0 4px;font-size:17px}
 </dialog>
 
 <dialog id="nmDlg">
-  <h3>表示名</h3>
-  <div class="hint">参加可否などで、他の人に表示される名前です。いつでも変更できます。</div>
-  <label class="f">表示名</label><input id="nmIn" maxlength="20" placeholder="例: クロ">
-  <div class="acts"><span class="sp"></span><button type="button" id="nmLater">あとで</button><button type="button" class="pri" id="nmSave">保存</button></div>
+  <h3>設定</h3>
+  <label class="f">表示名(参加可否などで他の人に表示されます)</label><input id="nmIn" maxlength="20" placeholder="例: クロ">
+  <label class="f">週の始まり</label>
+  <div class="rs" id="wsSel"><button type="button" data-w="0">日曜</button><button type="button" data-w="1">月曜</button></div>
+  <div class="acts"><span class="sp"></span><button type="button" id="nmLater">キャンセル</button><button type="button" class="pri" id="nmSave">保存</button></div>
 </dialog>
 
 <dialog id="detDlg">
@@ -179,6 +188,8 @@ const myName = () => names[user.uid] || mailName(user.email);
 
 let user = null, events = [], names = {}, asked = false, unsubs = [], editId = null, pendingRsvp = null, viewId = null, selDate = ymd(new Date()), cur = new Date();
 cur.setDate(1);
+let ws = 0, pendWs = 0;   // 週の始まり(0=日曜, 1=月曜)
+try { ws = Number(localStorage.getItem("ws")) === 1 ? 1 : 0; } catch (e) {}
 
 /* ---------- テーマ ---------- */
 let theme = document.documentElement.dataset.theme || "light";
@@ -217,20 +228,26 @@ onAuthStateChanged(auth, u => {
     render();
   }));
   unsubs.push(onSnapshot(collection(db, "users"), s => {    // 表示名
-    names = {}; s.docs.forEach(d => names[d.id] = d.data().name);
+    names = {}; s.docs.forEach(d => { names[d.id] = d.data().name; if (d.id === user.uid && d.data().weekStart != null) ws = d.data().weekStart; });
     render();
     if (!names[user.uid] && !asked) { asked = true; openName(); }   // 未設定なら最初に聞く
   }));
 });
 
-/* ---------- 表示名 ---------- */
-function openName() { $("#nmIn").value = names[user.uid] || ""; $("#nmDlg").showModal(); }
+/* ---------- 設定(表示名・週の始まり) ---------- */
+const markWs = () => document.querySelectorAll("#wsSel button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === pendWs));
+function openName() { $("#nmIn").value = names[user.uid] || ""; pendWs = ws; markWs(); $("#nmDlg").showModal(); }
 $("#bName").onclick = openName;
+$("#wsSel").onclick = e => { if (e.target.dataset.w == null) return; pendWs = Number(e.target.dataset.w); markWs(); };
 $("#nmLater").onclick = () => $("#nmDlg").close();
 $("#nmSave").onclick = async () => {
-  const name = $("#nmIn").value.trim(); if (!name) return;
-  try { await setDoc(doc(db, "users", user.uid), {name}); $("#nmDlg").close(); }
-  catch (e) { alert("保存に失敗しました: " + e.code); }
+  const name = $("#nmIn").value.trim();
+  const data = {weekStart: pendWs}; if (name) data.name = name;
+  try {
+    await setDoc(doc(db, "users", user.uid), data, {merge: true});
+    ws = pendWs; try { localStorage.setItem("ws", ws); } catch (e) {}
+    render(); $("#nmDlg").close();
+  } catch (e) { alert("保存に失敗しました: " + e.code); }
 };
 
 /* ---------- カレンダー描画 ---------- */
@@ -242,10 +259,10 @@ function evColors(e) {
 function render() {
   const y = cur.getFullYear(), m = cur.getMonth();
   $("#ttl").textContent = `${y}年${m+1}月`;
-  const lead = new Date(y, m, 1).getDay();
+  const lead = (new Date(y, m, 1).getDay() - ws + 7) % 7;
   const total = Math.ceil((lead + new Date(y, m+1, 0).getDate()) / 7) * 7;
   const todayS = ymd(new Date());
-  let h = "日月火水木金土".split("").map(w => `<div class="wd">${w}</div>`).join("");
+  let h = [...Array(7)].map((_, i) => `<div class="wd">${"日月火水木金土"[(i + ws) % 7]}</div>`).join("");
   for (let i = 0; i < total; i++) {
     const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
     const evs = events.filter(e => e.date === s)
