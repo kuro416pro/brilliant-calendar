@@ -336,7 +336,7 @@ function renderCard() {
   $("#pfFields").innerHTML = PROFILE.map(f => {
     const v = me[f.key] || "";
     return `<label class="f">${esc(f.label)}</label>` + (f.type === "color"
-      ? `<div class="colorrow"><input type="color" data-pick="${f.key}" value="${HEX.test(v) ? v : "#8a96a3"}"><input data-k="${f.key}" data-hex maxlength="7" placeholder="#RRGGBB" value="${esc(v)}"></div>`
+      ? `<div class="colorrow"><input type="color" data-pick="${f.key}" value="${HEX.test(v) ? v : "#8a96a3"}"><input data-k="${f.key}" data-hex maxlength="7" placeholder="#RRGGBB" value="${esc(v) || "#"}"></div>`
       : `<input data-k="${f.key}" maxlength="20" placeholder="${esc(f.ph || "")}" value="${esc(v)}">`);
   }).join("");
 }
@@ -359,7 +359,10 @@ $("#pgBack").onclick = $("#cdBack").onclick = closePage;
 $("#pfFields").oninput = e => {
   dirty = true; const t = e.target;
   if (t.dataset.pick) $(`#pfFields [data-k="${t.dataset.pick}"]`).value = t.value;                 // 色の選択 → コード欄
-  else if (t.dataset.hex !== undefined && HEX.test(t.value)) $(`#pfFields [data-pick="${t.dataset.k}"]`).value = t.value;   // コード入力 → 色の選択
+  else if (t.dataset.hex !== undefined) {
+    t.value = "#" + t.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6);                             // 先頭の # は常に残す
+    if (HEX.test(t.value)) $(`#pfFields [data-pick="${t.dataset.k}"]`).value = t.value;   // コード入力 → 色の選択
+  }
 };
 $("#wsSel").onclick = e => { if (e.target.dataset.w == null) return; dirty = true; pendWs = Number(e.target.dataset.w); markWs(); };
 $("#wsSave").onclick = async () => {
@@ -373,7 +376,7 @@ $("#cardSave").onclick = async () => {
   const data = {};
   for (const f of PROFILE) {
     const v = $(`#pfFields [data-k="${f.key}"]`).value.trim();
-    if (!v) continue;
+    if (!v || v === "#") continue;
     if (f.type === "color" && !HEX.test(v)) return alert("マイカラーは #ff74b8 のような形式(# と6桁の英数字)で入力してください");
     data[f.key] = f.type === "color" ? v.toLowerCase() : v;
   }
