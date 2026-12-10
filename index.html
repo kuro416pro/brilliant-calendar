@@ -95,6 +95,8 @@ dialog h3{margin:0 0 4px;font-size:17px}
 #list{padding:14px 2px calc(28px + env(safe-area-inset-bottom))}
 #filterPanel{position:absolute;top:100%;right:0;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
 #bFilter.pri{font-weight:600}
+#bFilter .fi{vertical-align:-2px;margin-right:2px}
+@media (min-width:601px){#bFilter .fi{display:none}}
 .idc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:10px;padding:10px 12px;min-width:0;overflow-wrap:anywhere;word-break:break-word;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 110px}
 .idc:hover{border-color:var(--bc)}
 .idc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -146,14 +148,17 @@ dialog h3{margin:0 0 4px;font-size:17px}
   .cell{min-height:78px;padding:2px}
   .n{font-size:11px;min-width:20px}
   .ev{font-size:10px;line-height:1.25;padding:1px 3px;margin-top:1px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
-  dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:16px 16px 0 0;max-height:94vh;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  dialog{width:min(440px,92vw);margin:auto;border-radius:14px;max-height:86vh}
   #app{padding:0}
   #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
   #day{padding-left:12px;padding-right:12px}
   #page,#pageCard,#pageIdol{padding-left:14px;padding-right:14px}
   #list{padding-left:12px;padding-right:12px}
-  header{flex-wrap:wrap}
+  header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
+  header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
+  #ymBtn{font-size:13px;padding:6px 6px;min-width:0;flex:1 1 auto}
+  #bFilter .ft{display:none}
   #filterPanel,#ymPanel{left:0;width:auto;border-radius:0 0 12px 12px}
   #login{margin:8vh 16px}
 }
@@ -173,13 +178,14 @@ dialog h3{margin:0 0 4px;font-size:17px}
 
 <div id="band" hidden>
   <button id="bMenu" aria-label="メニュー">☰</button>
-  <b>BRILLI@NT Calendar</b>
+  <b id="bTitle" role="link" tabindex="0" style="cursor:pointer">BRILLI@NT Calendar</b>
   <button id="bTheme">ダーク</button>
 </div>
 
 <div id="drawerBg"></div>
 <nav id="drawer" aria-label="メニュー">
   <div class="dhd"><b>メニュー</b><button id="dwClose" aria-label="閉じる">✕</button></div>
+  <button class="mi" id="bHome">カレンダー</button>
   <button class="mi" id="bCard">名刺</button>
   <button class="mi" id="bIdol">アイドル一覧</button>
   <button class="mi set" id="bName">設定</button>
@@ -198,7 +204,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
     </div>
     <button id="today">今日</button>
     <button id="bView">リスト</button>
-    <button id="bFilter">フィルタ</button>
+    <button id="bFilter" aria-label="フィルタ"><span class="ft">フィルタ</span><svg class="fi" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg><span id="fCnt"></span></button>
     <div id="filterPanel" hidden>
       <div class="hint">ブランド・誕生日で絞り込み(複数選択可)</div>
       <div id="fltChips" class="chips" style="margin-top:8px"></div>
@@ -795,6 +801,9 @@ function route() {
   if (name) { dirty = false; ({card: renderCard, settings: renderSettings, idols: renderIdols})[name](); }
   window.scrollTo(0, 0);
 }
+function goCal() { setDrawer(false); if (location.hash) location.hash = ""; window.scrollTo(0, 0); }
+$("#bTitle").onclick = $("#bHome").onclick = goCal;
+$("#bTitle").onkeydown = e => { if (e.key === "Enter") goCal(); };
 function openPage(name) { setDrawer(false); navigated = true; location.hash = name; }
 function closePage() {
   if (navigated) history.back();
@@ -894,7 +903,8 @@ IDOLS.forEach((i, n) => {
   if (key) (BD[key] = BD[key] || []).push(n);
 });
 const mkBd = (n, s) => ({id: `bd:${n}:${s}`, virtual: true, ref: n, date: s, allDay: true,
-  title: `${IDOLS[n].n}の誕生日`, tab1: "bday", tab2: [], brs: [IDOLS[n].br]});
+  title: IDOLS[n].n, tab1: "bday", tab2: [], brs: [IDOLS[n].br]});
+const bdFirst = (a, b) => (b.virtual ? 1 : 0) - (a.virtual ? 1 : 0);
 const dayEvents = s => [...events.filter(e => e.date === s), ...(BD[s.slice(5)] || []).map(n => mkBd(n, s))].filter(vis);
 function monthEvents(y, m) {
   const pre = `${y}-${pad(m + 1)}-`, N = new Date(y, m + 1, 0).getDate();
@@ -920,7 +930,7 @@ function render() {
   for (let i = 0; i < total; i++) {
     const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
     const evs = dayEvents(s)
-      .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+      .sort((a,b) => bdFirst(a,b) || (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
     h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===selDate?" sel":""}${wd===0?" sun":wd===6?" sat":""}${holidayName(s)?" hol":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
       evs.map(e => {
         const cs = evColors(e), c = cs[0];
@@ -978,7 +988,7 @@ for (const el of [$("#grid"), $("#day"), $("#list")]) {
 }
 $("#prev").onclick = () => { cur.setMonth(cur.getMonth()-1); render(); };
 $("#next").onclick = () => { cur.setMonth(cur.getMonth()+1); render(); };
-$("#today").onclick = () => { cur = new Date(); cur.setDate(1); render(); };
+$("#today").onclick = () => { const t = new Date(); selDate = ymd(t); cur = new Date(t.getFullYear(), t.getMonth(), 1); render(); };
 $("#grid").onclick = e => {
   const c = e.target.closest(".cell");
   if (!c) return;
@@ -1031,7 +1041,7 @@ function renderDay() {
   const hn = holidayName(selDate);
   $("#dayTtl").innerHTML = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
   const evs = dayEvents(selDate)
-    .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+    .sort((a,b) => bdFirst(a,b) || (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
   $("#dayList").innerHTML = evs.length ? evs.map(itemHtml).join("") : `<div class="hint" style="margin-top:12px">この日の予定はありません</div>`;
 }
 /* ---------- ブランドのフィルタ(第2タブ・複数選択) ---------- */
@@ -1059,13 +1069,13 @@ function applyView() {
   const l = view === "list";
   $("#grid").hidden = l; $("#day").hidden = l; $("#list").hidden = !l;
   $("#bView").textContent = l ? "カレンダー" : "リスト";
-  $("#bFilter").textContent = filt.size ? `フィルタ(${filt.size})` : "フィルタ";
+  $("#fCnt").textContent = filt.size ? `${filt.size}` : "";
   $("#bFilter").classList.toggle("pri", filt.size > 0);
 }
 function renderList() {
   const y = cur.getFullYear(), m = cur.getMonth(), pre = `${y}-${pad(m+1)}-`, todayS = ymd(new Date());
   const evs = monthEvents(y, m)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+    .sort((a, b) => a.date.localeCompare(b.date) || bdFirst(a, b) || (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
   let h = `<div class="dh"><h3>${m+1}月の予定(${evs.length}件)</h3><button class="pri" id="bAdd2">＋ 予定を追加</button></div>`;
   if (filt.size) h += `<div class="hint" style="margin-top:6px">絞り込み中: ${[...filt].map(tabById).filter(Boolean).map(t => esc(t.name)).join("、")}</div>`;
   if (!evs.length) h += `<div class="hint" style="margin-top:12px">この月の予定はありません</div>`;
@@ -1108,7 +1118,7 @@ function renderDetail() {
     const c = dc(t.color); return `<span class="tg" style="background:${c};color:${textOn(c)}">${esc(t.name)}</span>`;
   }).join("");
   $("#dBody").innerHTML = `<h3>${esc(e.title)}</h3>` + row("日時", when) +
-    (e.place ? row("場所", `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener noreferrer">📍 ${esc(e.place)}</a>`) : "") + row("タブ", tg) +
+    (e.place ? row("場所", `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener noreferrer">${esc(e.place)}</a>`) : "") + row("タブ", tg) +
     (e.comment ? row("コメント", `<span style="white-space:pre-wrap">${linkify(e.comment)}</span>`) : "");
   const map = e.rsvp || {};
   $("#dRs").innerHTML = rsButtons(map[user.uid]?.s);
