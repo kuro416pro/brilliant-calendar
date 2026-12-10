@@ -6,8 +6,8 @@
 <title>BRILLI@NT Calendar</title>
 <script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--onacc:#fff;--card:#fff;--dim:#f8fafb;--inp:#fff;--sunc:#c0392b;--satc:#2468b0;--danger:#b3261e;--band:#1c2630;--bh:48px}
-:root[data-theme=dark]{--bg:#000;--ink:#ececec;--sub:#9a9a9a;--line:#2e2e2e;--acc:#ececec;--onacc:#000;--card:#121212;--dim:#080808;--inp:#000;--sunc:#ff7a70;--satc:#6fb0ff;--danger:#ff6b60;--band:#1a1a1a;color-scheme:dark}
+:root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--onacc:#fff;--card:#fff;--dim:#f8fafb;--inp:#fff;--sunc:#c0392b;--satc:#2468b0;--danger:#b3261e;--link:#1a5fb4;--band:#1c2630;--bh:48px}
+:root[data-theme=dark]{--bg:#000;--ink:#ececec;--sub:#9a9a9a;--line:#2e2e2e;--acc:#ececec;--onacc:#000;--card:#121212;--dim:#080808;--inp:#000;--sunc:#ff7a70;--satc:#6fb0ff;--danger:#ff6b60;--link:#7db3ff;--band:#1a1a1a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
 [hidden]{display:none!important}
@@ -36,10 +36,11 @@ header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 header h2 select{width:auto;display:inline-block;padding:2px 4px;margin:0 2px;font:inherit;font-weight:700;border-radius:8px;cursor:pointer}
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
 .wd{background:var(--card);text-align:center;font-size:12px;padding:6px 0;color:var(--sub)}
+.wd.sun{color:var(--sunc)}.wd.sat{color:var(--satc)}
 .cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
 .cell.out{background:var(--dim)}.cell.out .n{opacity:.4}
 .n{display:inline-block;min-width:22px;text-align:center;font-size:12px;border-radius:11px;padding:0 3px}
-.sun .n{color:var(--sunc)}.sat .n{color:var(--satc)}
+.sun .n{color:var(--sunc)}.sat .n{color:var(--satc)}.hol .n{color:var(--sunc)}
 .cell.today .n{background:var(--acc);color:var(--onacc)}
 .ev{font-size:11px;line-height:1.3;margin-top:2px;padding:1px 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.all{color:var(--t,#fff)}
@@ -61,6 +62,8 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .rs button.on[data-s=maybe]{background:#b88400;border-color:#b88400}
 .rs button.on[data-s=no]{background:#c0392b;border-color:#c0392b}
 .hint{font-size:13px;color:var(--sub)}
+.dr a{color:var(--link);text-decoration:underline;word-break:break-all}
+.hn{margin-left:8px;font-size:12px;font-weight:400;color:var(--sunc)}
 #dBody h3{font-size:18px;margin:0 0 4px}
 .dr{display:flex;gap:10px;margin-top:10px}
 .dr b{flex:0 0 64px;font-weight:600;color:var(--sub);font-size:13px;padding-top:2px}
@@ -166,7 +169,6 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <label class="f">第2タブ(複数選択可・色が決まります)</label><div id="t2" class="chips"></div>
     <label class="f">コメント</label><textarea id="fComment" rows="3"></textarea>
     <div id="rsBox"><label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label><div class="rs" id="rs"></div></div>
-    <div class="hint" id="evMeta" style="margin-top:8px"></div>
     <div class="acts"><button type="button" class="del" id="bDel">削除</button><span class="sp"></span><button type="button" id="evClose">閉じる</button><button class="pri" type="submit">保存</button></div>
   </form>
 </dialog>
@@ -303,6 +305,55 @@ $("#nmSave").onclick = async () => {
 };
 route();
 
+/* ---------- リンク化 ---------- */
+function linkify(t) {
+  return String(t || "").split(/(https?:\/\/[^\s<>"'、。，．）)」』】]+)/g)
+    .map((p, i) => i % 2 ? `<a href="${esc(p)}" target="_blank" rel="noopener noreferrer">${esc(p)}</a>` : esc(p)).join("");
+}
+
+/* ---------- 祝日(日本) ---------- */
+const hcache = {};
+function holidays(y) {
+  if (hcache[y]) return hcache[y];
+  const H = new Map();
+  const key = (m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const add = (m, d, n) => H.set(key(m, d), n);
+  const mon = (m, n) => 1 + (1 - new Date(y, m-1, 1).getDay() + 7) % 7 + (n-1) * 7;   // m月の第n月曜
+  add(1, 1, "元日");
+  add(1, y >= 2000 ? mon(1, 2) : 15, "成人の日");
+  add(2, 11, "建国記念の日");
+  if (y >= 2020) add(2, 23, "天皇誕生日"); else if (y >= 1989 && y <= 2018) add(12, 23, "天皇誕生日");
+  const k = y - 1980;
+  add(3, Math.floor(20.8431 + 0.242194 * k - Math.floor(k / 4)), "春分の日");
+  add(9, Math.floor(23.2488 + 0.242194 * k - Math.floor(k / 4)), "秋分の日");
+  add(4, 29, y >= 2007 ? "昭和の日" : "みどりの日");
+  add(5, 3, "憲法記念日");
+  if (y >= 2007) add(5, 4, "みどりの日");
+  add(5, 5, "こどもの日");
+  if (y === 2020) add(7, 23, "海の日"); else if (y === 2021) add(7, 22, "海の日");
+  else if (y >= 2003) add(7, mon(7, 3), "海の日"); else if (y >= 1996) add(7, 20, "海の日");
+  if (y === 2020) add(8, 10, "山の日"); else if (y === 2021) add(8, 8, "山の日"); else if (y >= 2016) add(8, 11, "山の日");
+  add(9, y >= 2003 ? mon(9, 3) : 15, "敬老の日");
+  if (y === 2020) add(7, 24, "スポーツの日"); else if (y === 2021) add(7, 23, "スポーツの日");
+  else if (y >= 2022) add(10, mon(10, 2), "スポーツの日");
+  else if (y >= 2000) add(10, mon(10, 2), "体育の日"); else add(10, 10, "体育の日");
+  add(11, 3, "文化の日"); add(11, 23, "勤労感謝の日");
+  if (y === 2019) { add(5, 1, "天皇の即位の日"); add(10, 22, "即位礼正殿の儀の行われる日"); }
+  const day = n => ymd(new Date(y, 0, n));                       // 年内のn日目
+  for (let n = 1; n <= 366; n++) {                               // 国民の休日(祝日に挟まれた平日)
+    const d = new Date(y, 0, n); if (d.getFullYear() !== y || d.getDay() === 0) continue;
+    if (!H.has(day(n)) && H.has(day(n-1)) && H.has(day(n+1))) H.set(day(n), "国民の休日");
+  }
+  for (const dk of [...H.keys()].sort()) {                       // 日曜の祝日は、次の平日が振替休日
+    const d = new Date(dk + "T00:00");
+    if (d.getDay() !== 0) continue;
+    do { d.setDate(d.getDate() + 1); } while (H.has(ymd(d)));
+    if (d.getFullYear() === y) H.set(ymd(d), "振替休日");
+  }
+  return hcache[y] = H;
+}
+const holidayName = s => holidays(Number(s.slice(0, 4))).get(s);
+
 /* ---------- カレンダー描画 ---------- */
 function evColors(e) {
   const cs = (e.tab2 || []).map(i => tabById(i)?.color).filter(Boolean);
@@ -319,12 +370,12 @@ function render() {
   const lead = (new Date(y, m, 1).getDay() - ws + 7) % 7;
   const total = Math.ceil((lead + new Date(y, m+1, 0).getDate()) / 7) * 7;
   const todayS = ymd(new Date());
-  let h = [...Array(7)].map((_, i) => `<div class="wd">${"日月火水木金土"[(i + ws) % 7]}</div>`).join("");
+  let h = [...Array(7)].map((_, i) => { const w = (i + ws) % 7; return `<div class="wd${w===0?" sun":w===6?" sat":""}">${"日月火水木金土"[w]}</div>`; }).join("");
   for (let i = 0; i < total; i++) {
     const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
     const evs = events.filter(e => e.date === s)
       .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
-    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===selDate?" sel":""}${wd===0?" sun":wd===6?" sat":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
+    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===selDate?" sel":""}${wd===0?" sun":wd===6?" sat":""}${holidayName(s)?" hol":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
       evs.map(e => {
         const cs = evColors(e), c = cs[0];
         const yes = Object.values(e.rsvp || {}).filter(v => v.s === "yes").length;
@@ -384,7 +435,6 @@ function openEvent(id, date) {
   $("#fComment").value = e?.comment || "";
   $("#t1").innerHTML = chips(1, "t1", "radio", e ? [e.tab1] : []);
   $("#t2").innerHTML = chips(2, "t2", "checkbox", e?.tab2 || []);
-  $("#evMeta").textContent = e?.createdBy ? `作成: ${names[e.createdUid] || mailName(e.createdBy)}` : "";
   $("#bDel").hidden = !e;
   toggleTime(); $("#rsBox").hidden = !!id; renderRsvp();
   $("#evDlg").showModal();
@@ -396,7 +446,8 @@ $("#evClose").onclick = () => { $("#evDlg").close(); if (editId) openDetail(edit
 /* ---------- 選択した日の予定(下の一覧) ---------- */
 function renderDay() {
   const d = new Date(selDate + "T00:00");
-  $("#dayTtl").textContent = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})`;
+  const hn = holidayName(selDate);
+  $("#dayTtl").innerHTML = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
   const evs = events.filter(e => e.date === selDate)
     .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
   $("#dayList").innerHTML = evs.length ? evs.map(e => {
@@ -424,9 +475,8 @@ function renderDetail() {
     const c = dc(t.color); return `<span class="tg" style="background:${c};color:${textOn(c)}">${esc(t.name)}</span>`;
   }).join("");
   $("#dBody").innerHTML = `<h3>${esc(e.title)}</h3>` + row("日時", when) +
-    (e.place ? row("場所", esc(e.place)) : "") + row("タブ", tg) +
-    (e.comment ? row("コメント", `<span style="white-space:pre-wrap">${esc(e.comment)}</span>`) : "") +
-    (e.createdBy ? `<div class="hint" style="margin-top:10px">作成: ${esc(names[e.createdUid] || mailName(e.createdBy))}</div>` : "");
+    (e.place ? row("場所", `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener noreferrer">📍 ${esc(e.place)}</a>`) : "") + row("タブ", tg) +
+    (e.comment ? row("コメント", `<span style="white-space:pre-wrap">${linkify(e.comment)}</span>`) : "");
   const map = e.rsvp || {};
   $("#dRs").innerHTML = rsButtons(map[user.uid]?.s);
   $("#dRsList").innerHTML = rsNames(map);
