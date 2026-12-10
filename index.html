@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BRILLI@NT Calendar</title>
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c2630">
+<meta name="apple-mobile-web-app-title" content="BRILLI@NT Calendar">
 <script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--onacc:#fff;--card:#fff;--dim:#f8fafb;--inp:#fff;--sunc:#c0392b;--satc:#2468b0;--danger:#b3261e;--link:#1a5fb4;--band:#1c2630;--bh:48px}
@@ -30,7 +35,8 @@ header{position:sticky;top:calc(var(--bh) + env(safe-area-inset-top));z-index:5;
 #drawer{position:fixed;top:0;left:0;bottom:0;z-index:20;width:min(290px,82vw);background:var(--card);border-right:1px solid var(--line);transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-y:auto;display:flex;flex-direction:column}
 #drawer.open{transform:none;visibility:visible}
 #drawer .dhd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
-#drawer .mi.out{margin-top:auto;border-top:1px solid var(--line);border-bottom:0;color:var(--danger)}
+#drawer .mi.set{margin-top:auto;border-top:1px solid var(--line);border-bottom:0}
+#drawer .mi.out{border-top:1px solid var(--line);border-bottom:0;color:var(--danger)}
 #drawer .mi{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:15px 16px}
 header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 #ymBtn{font:inherit;font-weight:700;padding:5px 12px;white-space:nowrap}
@@ -91,7 +97,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
 #bFilter.pri{font-weight:600}
 .pg-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .pg-h h2{margin:0;font-size:18px}
-#page{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
+#page,#pageCard{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
 .cell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 #app{max-width:920px;margin:0 auto;padding:0 16px}
 #app header{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
@@ -124,7 +130,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
   #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
   #day{padding-left:12px;padding-right:12px}
-  #page{padding-left:14px;padding-right:14px}
+  #page,#pageCard{padding-left:14px;padding-right:14px}
   #list{padding-left:12px;padding-right:12px}
   header{flex-wrap:wrap}
   #filterPanel,#ymPanel{left:0;width:auto;border-radius:0 0 12px 12px}
@@ -152,7 +158,8 @@ dialog h3{margin:0 0 4px;font-size:17px}
 <div id="drawerBg"></div>
 <nav id="drawer" aria-label="メニュー">
   <div class="dhd"><b>メニュー</b><button id="dwClose" aria-label="閉じる">✕</button></div>
-  <button class="mi" id="bName">設定</button>
+  <button class="mi" id="bCard">名刺</button>
+  <button class="mi set" id="bName">設定</button>
   <button class="mi out" id="bOut">ログアウト</button>
 </nav>
 
@@ -184,10 +191,14 @@ dialog h3{margin:0 0 4px;font-size:17px}
   </div>
   <section id="page" hidden>
     <div class="pg-h"><button id="pgBack">‹ 戻る</button><h2>設定</h2></div>
-    <div id="pfFields"></div>
     <label class="f">週の始まり</label>
     <div class="rs" id="wsSel"><button type="button" data-w="0">日曜</button><button type="button" data-w="1">月曜</button></div>
-    <div class="acts"><span class="sp"></span><button type="button" class="pri" id="nmSave">保存</button></div>
+    <div class="acts"><span class="sp"></span><button type="button" class="pri" id="wsSave">保存</button></div>
+  </section>
+  <section id="pageCard" hidden>
+    <div class="pg-h"><button id="cdBack">‹ 戻る</button><h2>名刺</h2></div>
+    <div id="pfFields"></div>
+    <div class="acts"><span class="sp"></span><button type="button" class="pri" id="cardSave">保存</button></div>
   </section>
 </div>
 
@@ -304,21 +315,23 @@ onAuthStateChanged(auth, u => {
     names = {}; colors = {}; profiles = {};
     s.docs.forEach(d => { const v = d.data(); profiles[d.id] = v; names[d.id] = v.name; colors[d.id] = v.color; if (d.id === user.uid && v.weekStart != null) ws = v.weekStart; });
     render();
-    if (!$("#page").hidden && !dirty) renderSettings();
-    if (!names[user.uid] && !asked) { asked = true; openPage("settings"); }   // 未設定なら最初に聞く
+    if (!dirty) { if (!$("#pageCard").hidden) renderCard(); else if (!$("#page").hidden) renderSettings(); }
+    if (!names[user.uid] && !asked) { asked = true; openPage("card"); }   // 未設定なら最初に聞く
   }));
 });
 
 /* ---------- 専用画面(メニューから開く) ---------- */
 let navigated = false, dirty = false;
 const markWs = () => document.querySelectorAll("#wsSel button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === pendWs));
-// 登録情報の項目。増やすときはここに1行足すだけ(type: text / color)
+// 名刺の項目。増やすときはここに1行足すだけ(type: text / color)
 const PROFILE = [
   {key: "name",  label: "表示名(参加可否などで他の人に表示されます)", type: "text", ph: "例: クロ"},
   {key: "color", label: "マイカラー(参加者の表示で、アイコンの代わりになります)", type: "color"}
 ];
 const HEX = /^#[0-9a-f]{6}$/i;
-function renderSettings() {
+const PAGES = {settings: "#page", card: "#pageCard"};
+function renderSettings() { pendWs = ws; markWs(); }
+function renderCard() {
   const me = profiles[user?.uid] || {};
   $("#pfFields").innerHTML = PROFILE.map(f => {
     const v = me[f.key] || "";
@@ -326,12 +339,12 @@ function renderSettings() {
       ? `<div class="colorrow"><input type="color" data-pick="${f.key}" value="${HEX.test(v) ? v : "#8a96a3"}"><input data-k="${f.key}" data-hex maxlength="7" placeholder="#RRGGBB" value="${esc(v)}"></div>`
       : `<input data-k="${f.key}" maxlength="20" placeholder="${esc(f.ph || "")}" value="${esc(v)}">`);
   }).join("");
-  pendWs = ws; markWs();
 }
 function route() {
-  const pg = location.hash === "#settings";
-  $("#cal").hidden = pg; $("#page").hidden = !pg;
-  if (pg) { dirty = false; renderSettings(); }
+  const h = location.hash.slice(1), name = PAGES[h] ? h : "";
+  $("#cal").hidden = !!name;
+  for (const [k, sel] of Object.entries(PAGES)) $(sel).hidden = k !== name;
+  if (name) { dirty = false; (name === "card" ? renderCard : renderSettings)(); }
   window.scrollTo(0, 0);
 }
 function openPage(name) { setDrawer(false); navigated = true; location.hash = name; }
@@ -340,25 +353,33 @@ function closePage() {
   else { history.replaceState(null, "", location.pathname + location.search); route(); }
 }
 window.addEventListener("hashchange", route);
+$("#bCard").onclick = () => openPage("card");
 $("#bName").onclick = () => openPage("settings");
-$("#pgBack").onclick = closePage;
+$("#pgBack").onclick = $("#cdBack").onclick = closePage;
 $("#pfFields").oninput = e => {
   dirty = true; const t = e.target;
   if (t.dataset.pick) $(`#pfFields [data-k="${t.dataset.pick}"]`).value = t.value;                 // 色の選択 → コード欄
   else if (t.dataset.hex !== undefined && HEX.test(t.value)) $(`#pfFields [data-pick="${t.dataset.k}"]`).value = t.value;   // コード入力 → 色の選択
 };
 $("#wsSel").onclick = e => { if (e.target.dataset.w == null) return; dirty = true; pendWs = Number(e.target.dataset.w); markWs(); };
-$("#nmSave").onclick = async () => {
-  const data = {weekStart: pendWs};
+$("#wsSave").onclick = async () => {
+  try {
+    await setDoc(doc(db, "users", user.uid), {weekStart: pendWs}, {merge: true});
+    ws = pendWs; try { localStorage.setItem("ws", ws); } catch (e) {}
+    render(); closePage();
+  } catch (e) { alert("保存に失敗しました: " + e.code); }
+};
+$("#cardSave").onclick = async () => {
+  const data = {};
   for (const f of PROFILE) {
     const v = $(`#pfFields [data-k="${f.key}"]`).value.trim();
     if (!v) continue;
     if (f.type === "color" && !HEX.test(v)) return alert("マイカラーは #ff74b8 のような形式(# と6桁の英数字)で入力してください");
     data[f.key] = f.type === "color" ? v.toLowerCase() : v;
   }
+  if (!Object.keys(data).length) return closePage();
   try {
     await setDoc(doc(db, "users", user.uid), data, {merge: true});
-    ws = pendWs; try { localStorage.setItem("ws", ws); } catch (e) {}
     render(); closePage();
   } catch (e) { alert("保存に失敗しました: " + e.code); }
 };
