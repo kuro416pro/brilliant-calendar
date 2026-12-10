@@ -33,7 +33,20 @@ header{position:sticky;top:calc(var(--bh) + env(safe-area-inset-top));z-index:5;
 #drawer .mi.out{margin-top:auto;border-top:1px solid var(--line);border-bottom:0;color:var(--danger)}
 #drawer .mi{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:15px 16px}
 header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
-header h2 select{width:auto;display:inline-block;padding:2px 4px;margin:0 2px;font:inherit;font-weight:700;border-radius:8px;cursor:pointer}
+#ymBtn{font:inherit;font-weight:700;padding:5px 12px;white-space:nowrap}
+#ymPanel{position:absolute;top:100%;left:0;width:min(300px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
+.wheel{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:108px}
+.wheel::before{content:"";position:absolute;left:8px;right:8px;top:36px;height:36px;border-radius:8px;background:var(--bg)}
+.wheel .col{position:relative;height:108px;width:84px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
+.wheel .col.m{width:60px}
+.wheel .col::-webkit-scrollbar{display:none}
+.wheel .col::before,.wheel .col::after{content:"";display:block;height:36px}
+.wheel .col div{height:36px;line-height:36px;text-align:center;scroll-snap-align:center;font-size:18px;font-weight:600;cursor:pointer}
+.wheel span{position:relative;font-size:15px;color:var(--sub)}
+.who{display:inline-flex;align-items:center;gap:5px;margin:2px 12px 2px 0;color:var(--ink)}
+.who i{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(128,128,128,.45)}
+.rsg{margin-top:6px}.rsg b{display:block;font-weight:600;color:var(--sub)}
+.colorrow{display:flex;gap:8px}.colorrow input[type=color]{width:52px;padding:2px;height:40px;flex:none}
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
 .wd{background:var(--card);text-align:center;font-size:12px;padding:6px 0;color:var(--sub)}
 .wd.sun{color:var(--sunc)}.wd.sat{color:var(--satc)}
@@ -70,6 +83,12 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .dr>div{flex:1;min-width:0;word-break:break-word}
 .tg{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;margin:0 4px 4px 0}
 .rs button.on[data-w]{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.lh{margin:18px 0 0;font-weight:600;font-size:15px;display:flex;align-items:center}
+.lh.sun{color:var(--sunc)}.lh.sat{color:var(--satc)}
+.tdy{margin-left:8px;font-size:11px;font-weight:600;background:var(--acc);color:var(--onacc);border-radius:8px;padding:0 7px}
+#list{padding:14px 2px calc(28px + env(safe-area-inset-bottom))}
+#filterPanel{position:absolute;top:100%;right:0;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
+#bFilter.pri{font-weight:600}
 .pg-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .pg-h h2{margin:0;font-size:18px}
 #page{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
@@ -106,6 +125,9 @@ dialog h3{margin:0 0 4px;font-size:17px}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
   #day{padding-left:12px;padding-right:12px}
   #page{padding-left:14px;padding-right:14px}
+  #list{padding-left:12px;padding-right:12px}
+  header{flex-wrap:wrap}
+  #filterPanel,#ymPanel{left:0;width:auto;border-radius:0 0 12px 12px}
   #login{margin:8vh 16px}
 }
 </style>
@@ -139,18 +161,30 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <header>
     <button id="prev" aria-label="前の月">‹</button>
     <button id="next" aria-label="次の月">›</button>
-    <h2 id="ttl"><select id="selY" aria-label="年"></select>年<select id="selM" aria-label="月"></select>月</h2>
+    <h2 id="ttl"><button id="ymBtn" aria-label="年月を選ぶ"></button></h2>
+    <div id="ymPanel" hidden>
+      <div class="wheel"><div class="col" id="wY"></div><span>年</span><div class="col m" id="wM"></div><span>月</span></div>
+      <div class="acts" style="margin-top:10px"><span class="sp"></span><button type="button" id="ymClose">完了</button></div>
+    </div>
     <button id="today">今日</button>
+    <button id="bView">リスト</button>
+    <button id="bFilter">フィルタ</button>
+    <div id="filterPanel" hidden>
+      <div class="hint">ブランドで絞り込み(複数選択可)</div>
+      <div id="fltChips" class="chips" style="margin-top:8px"></div>
+      <div class="acts" style="margin-top:12px"><button type="button" id="fltClear">すべて解除</button><span class="sp"></span><button type="button" id="fltClose">閉じる</button></div>
+    </div>
   </header>
   <div id="grid"></div>
   <section id="day">
     <div class="dh"><h3 id="dayTtl"></h3><button class="pri" id="bAdd">＋ 予定を追加</button></div>
     <div id="dayList"></div>
   </section>
+  <section id="list" hidden></section>
   </div>
   <section id="page" hidden>
     <div class="pg-h"><button id="pgBack">‹ 戻る</button><h2>設定</h2></div>
-    <label class="f">表示名(参加可否などで他の人に表示されます)</label><input id="nmIn" maxlength="20" placeholder="例: クロ">
+    <div id="pfFields"></div>
     <label class="f">週の始まり</label>
     <div class="rs" id="wsSel"><button type="button" data-w="0">日曜</button><button type="button" data-w="1">月曜</button></div>
     <div class="acts"><span class="sp"></span><button type="button" class="pri" id="nmSave">保存</button></div>
@@ -218,7 +252,7 @@ const textOn = h => lum(h) > 150 ? "#1c2630" : "#fff";
 const mailName = m => (m || "").split("@")[0];
 const myName = () => names[user.uid] || mailName(user.email);
 
-let user = null, events = [], names = {}, asked = false, unsubs = [], editId = null, pendingRsvp = null, viewId = null, selDate = ymd(new Date()), cur = new Date();
+let user = null, events = [], names = {}, colors = {}, profiles = {}, asked = false, unsubs = [], editId = null, pendingRsvp = null, viewId = null, selDate = ymd(new Date()), cur = new Date();
 cur.setDate(1);
 let ws = 0, pendWs = 0;   // 週の始まり(0=日曜, 1=月曜)
 try { ws = Number(localStorage.getItem("ws")) === 1 ? 1 : 0; } catch (e) {}
@@ -267,7 +301,8 @@ onAuthStateChanged(auth, u => {
     render();
   }));
   unsubs.push(onSnapshot(collection(db, "users"), s => {    // 表示名
-    names = {}; s.docs.forEach(d => { names[d.id] = d.data().name; if (d.id === user.uid && d.data().weekStart != null) ws = d.data().weekStart; });
+    names = {}; colors = {}; profiles = {};
+    s.docs.forEach(d => { const v = d.data(); profiles[d.id] = v; names[d.id] = v.name; colors[d.id] = v.color; if (d.id === user.uid && v.weekStart != null) ws = v.weekStart; });
     render();
     if (!$("#page").hidden && !dirty) renderSettings();
     if (!names[user.uid] && !asked) { asked = true; openPage("settings"); }   // 未設定なら最初に聞く
@@ -277,7 +312,22 @@ onAuthStateChanged(auth, u => {
 /* ---------- 専用画面(メニューから開く) ---------- */
 let navigated = false, dirty = false;
 const markWs = () => document.querySelectorAll("#wsSel button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === pendWs));
-function renderSettings() { $("#nmIn").value = names[user?.uid] || ""; pendWs = ws; markWs(); }
+// 登録情報の項目。増やすときはここに1行足すだけ(type: text / color)
+const PROFILE = [
+  {key: "name",  label: "表示名(参加可否などで他の人に表示されます)", type: "text", ph: "例: クロ"},
+  {key: "color", label: "マイカラー(参加者の表示で、アイコンの代わりになります)", type: "color"}
+];
+const HEX = /^#[0-9a-f]{6}$/i;
+function renderSettings() {
+  const me = profiles[user?.uid] || {};
+  $("#pfFields").innerHTML = PROFILE.map(f => {
+    const v = me[f.key] || "";
+    return `<label class="f">${esc(f.label)}</label>` + (f.type === "color"
+      ? `<div class="colorrow"><input type="color" data-pick="${f.key}" value="${HEX.test(v) ? v : "#8a96a3"}"><input data-k="${f.key}" data-hex maxlength="7" placeholder="#RRGGBB" value="${esc(v)}"></div>`
+      : `<input data-k="${f.key}" maxlength="20" placeholder="${esc(f.ph || "")}" value="${esc(v)}">`);
+  }).join("");
+  pendWs = ws; markWs();
+}
 function route() {
   const pg = location.hash === "#settings";
   $("#cal").hidden = pg; $("#page").hidden = !pg;
@@ -292,11 +342,20 @@ function closePage() {
 window.addEventListener("hashchange", route);
 $("#bName").onclick = () => openPage("settings");
 $("#pgBack").onclick = closePage;
-$("#nmIn").oninput = () => { dirty = true; };
+$("#pfFields").oninput = e => {
+  dirty = true; const t = e.target;
+  if (t.dataset.pick) $(`#pfFields [data-k="${t.dataset.pick}"]`).value = t.value;                 // 色の選択 → コード欄
+  else if (t.dataset.hex !== undefined && HEX.test(t.value)) $(`#pfFields [data-pick="${t.dataset.k}"]`).value = t.value;   // コード入力 → 色の選択
+};
 $("#wsSel").onclick = e => { if (e.target.dataset.w == null) return; dirty = true; pendWs = Number(e.target.dataset.w); markWs(); };
 $("#nmSave").onclick = async () => {
-  const name = $("#nmIn").value.trim();
-  const data = {weekStart: pendWs}; if (name) data.name = name;
+  const data = {weekStart: pendWs};
+  for (const f of PROFILE) {
+    const v = $(`#pfFields [data-k="${f.key}"]`).value.trim();
+    if (!v) continue;
+    if (f.type === "color" && !HEX.test(v)) return alert("マイカラーは #ff74b8 のような形式(# と6桁の英数字)で入力してください");
+    data[f.key] = f.type === "color" ? v.toLowerCase() : v;
+  }
   try {
     await setDoc(doc(db, "users", user.uid), data, {merge: true});
     ws = pendWs; try { localStorage.setItem("ws", ws); } catch (e) {}
@@ -362,18 +421,15 @@ function evColors(e) {
 }
 function render() {
   const y = cur.getFullYear(), m = cur.getMonth();
-  if (selY.dataset.c !== String(y)) {
-    selY.innerHTML = Array.from({length: 21}, (_, i) => y - 10 + i).map(v => `<option value="${v}">${v}</option>`).join("");
-    selY.dataset.c = y;
-  }
-  selY.value = y; selM.value = m;
+  $("#ymBtn").textContent = `${y}年 ${m+1}月 ▾`;
+  if (!ymPanel.hidden) syncWheel();
   const lead = (new Date(y, m, 1).getDay() - ws + 7) % 7;
   const total = Math.ceil((lead + new Date(y, m+1, 0).getDate()) / 7) * 7;
   const todayS = ymd(new Date());
   let h = [...Array(7)].map((_, i) => { const w = (i + ws) % 7; return `<div class="wd${w===0?" sun":w===6?" sat":""}">${"日月火水木金土"[w]}</div>`; }).join("");
   for (let i = 0; i < total; i++) {
     const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
-    const evs = events.filter(e => e.date === s)
+    const evs = events.filter(vis).filter(e => e.date === s)
       .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
     h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===selDate?" sel":""}${wd===0?" sun":wd===6?" sat":""}${holidayName(s)?" hol":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
       evs.map(e => {
@@ -387,15 +443,41 @@ function render() {
       }).join("") + `</div>`;
   }
   $("#grid").innerHTML = h;
-  renderDay();
+  renderDay(); renderList(); applyView();
   if ($("#detDlg").open && viewId) renderDetail();
 }
-const selY = $("#selY"), selM = $("#selM");
-selM.innerHTML = Array.from({length: 12}, (_, i) => `<option value="${i}">${i+1}</option>`).join("");
-selY.onchange = selM.onchange = () => { cur = new Date(Number(selY.value), Number(selM.value), 1); render(); };
+/* ---------- 年月リール(1つの箱を押すと、年と月のリールが開く) ---------- */
+const ROW = 36, Y0 = new Date().getFullYear() - 20, Y1 = new Date().getFullYear() + 20;
+const ymPanel = $("#ymPanel"), colY = $("#wY"), colM = $("#wM");
+colY.innerHTML = Array.from({length: Y1 - Y0 + 1}, (_, i) => `<div>${Y0 + i}</div>`).join("");
+colM.innerHTML = Array.from({length: 12}, (_, i) => `<div>${i + 1}</div>`).join("");
+function syncWheel() {
+  const yi = Math.max(0, Math.min(Y1 - Y0, cur.getFullYear() - Y0)), mi = cur.getMonth();
+  if (Math.round(colY.scrollTop / ROW) !== yi) colY.scrollTop = yi * ROW;
+  if (Math.round(colM.scrollTop / ROW) !== mi) colM.scrollTop = mi * ROW;
+}
+let wheelTimer;
+const onWheel = () => {
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {                      // 止まったら確定
+    const y = Y0 + Math.round(colY.scrollTop / ROW), m = Math.round(colM.scrollTop / ROW);
+    if (y !== cur.getFullYear() || m !== cur.getMonth()) { cur = new Date(y, m, 1); render(); }
+  }, 150);
+};
+colY.onscroll = colM.onscroll = onWheel;
+colY.onclick = e => { const i = [...colY.children].indexOf(e.target); if (i >= 0) colY.scrollTo({top: i * ROW, behavior: "smooth"}); };
+colM.onclick = e => { const i = [...colM.children].indexOf(e.target); if (i >= 0) colM.scrollTo({top: i * ROW, behavior: "smooth"}); };
+$("#ymBtn").onclick = () => {
+  ymPanel.hidden = !ymPanel.hidden;
+  if (!ymPanel.hidden) { $("#filterPanel").hidden = true; syncWheel(); }
+};
+$("#ymClose").onclick = () => { ymPanel.hidden = true; };
+document.addEventListener("click", e => { if (!ymPanel.hidden && !e.target.closest("#ymPanel, #ymBtn")) ymPanel.hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") ymPanel.hidden = true; });
+
 // スマホ: 左右にフリックして月を切り替え
 let tx = 0, ty = 0;
-for (const el of [$("#grid"), $("#day")]) {
+for (const el of [$("#grid"), $("#day"), $("#list")]) {
   el.addEventListener("touchstart", e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, {passive: true});
   el.addEventListener("touchend", e => {
     const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
@@ -444,21 +526,78 @@ $("#fAll").onchange = toggleTime;
 $("#evClose").onclick = () => { $("#evDlg").close(); if (editId) openDetail(editId); };
 
 /* ---------- 選択した日の予定(下の一覧) ---------- */
-function renderDay() {
-  const d = new Date(selDate + "T00:00");
-  const hn = holidayName(selDate);
-  $("#dayTtl").innerHTML = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
-  const evs = events.filter(e => e.date === selDate)
-    .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
-  $("#dayList").innerHTML = evs.length ? evs.map(e => {
+function itemHtml(e) {
     const cs = evColors(e), bg = cs.length > 1 ? `linear-gradient(${cs.join(",")})` : cs[0];
     const yes = Object.values(e.rsvp || {}).filter(v => v.s === "yes").length;
     const tabs = [e.tab1, ...(e.tab2 || [])].map(tabById).filter(Boolean).map(t => esc(t.name)).join(" / ");
     const sub = [e.place && esc(e.place), tabs, yes && `👤${yes}`].filter(Boolean).join("　");
     const tm = e.allDay ? "終日" : `${esc(e.start || "")}${e.end ? `<br>${esc(e.end)}` : ""}`;
     return `<div class="it" data-id="${e.id}"><div class="bar" style="background:${bg}"></div><div class="tm">${tm}</div><div class="bd"><div class="tt">${esc(e.title)}</div><div class="sb">${sub}</div></div></div>`;
-  }).join("") : `<div class="hint" style="margin-top:12px">この日の予定はありません</div>`;
 }
+
+function renderDay() {
+  const d = new Date(selDate + "T00:00");
+  const hn = holidayName(selDate);
+  $("#dayTtl").innerHTML = `${d.getMonth()+1}月${d.getDate()}日(${"日月火水木金土"[d.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
+  const evs = events.filter(vis).filter(e => e.date === selDate)
+    .sort((a,b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+  $("#dayList").innerHTML = evs.length ? evs.map(itemHtml).join("") : `<div class="hint" style="margin-top:12px">この日の予定はありません</div>`;
+}
+/* ---------- ブランドのフィルタ(第2タブ・複数選択) ---------- */
+let filt = new Set();
+try { filt = new Set(JSON.parse(localStorage.getItem("flt") || "[]").filter(id => tabById(id))); } catch (e) {}
+const vis = e => !filt.size || (e.tab2 || []).some(i => filt.has(i));
+const saveFilt = () => { try { localStorage.setItem("flt", JSON.stringify([...filt])); } catch (e) {} };
+const fltPanel = $("#filterPanel");
+const renderFilter = () => { $("#fltChips").innerHTML = chips(2, "flt", "checkbox", [...filt]); };
+$("#bFilter").onclick = () => { ymPanel.hidden = true; fltPanel.hidden = !fltPanel.hidden; if (!fltPanel.hidden) renderFilter(); };
+$("#fltChips").onchange = () => {
+  filt = new Set([...document.querySelectorAll("#fltChips input:checked")].map(i => i.value));
+  saveFilt(); render();
+};
+$("#fltClear").onclick = () => { filt.clear(); saveFilt(); renderFilter(); render(); };
+$("#fltClose").onclick = () => { fltPanel.hidden = true; };
+document.addEventListener("click", e => { if (!fltPanel.hidden && !e.target.closest("#filterPanel, #bFilter")) fltPanel.hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fltPanel.hidden = true; });
+
+/* ---------- 月ごとのリスト表示 ---------- */
+let view = "cal";
+try { view = localStorage.getItem("view") === "list" ? "list" : "cal"; } catch (e) {}
+function applyView() {
+  const l = view === "list";
+  $("#grid").hidden = l; $("#day").hidden = l; $("#list").hidden = !l;
+  $("#bView").textContent = l ? "カレンダー" : "リスト";
+  $("#bFilter").textContent = filt.size ? `フィルタ(${filt.size})` : "フィルタ";
+  $("#bFilter").classList.toggle("pri", filt.size > 0);
+}
+function renderList() {
+  const y = cur.getFullYear(), m = cur.getMonth(), pre = `${y}-${pad(m+1)}-`, todayS = ymd(new Date());
+  const evs = events.filter(vis).filter(e => (e.date || "").startsWith(pre))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || ""));
+  let h = `<div class="dh"><h3>${m+1}月の予定(${evs.length}件)</h3><button class="pri" id="bAdd2">＋ 予定を追加</button></div>`;
+  if (filt.size) h += `<div class="hint" style="margin-top:6px">絞り込み中: ${[...filt].map(tabById).filter(Boolean).map(t => esc(t.name)).join("、")}</div>`;
+  if (!evs.length) h += `<div class="hint" style="margin-top:12px">この月の予定はありません</div>`;
+  let last = "";
+  for (const e of evs) {
+    if (e.date !== last) {
+      last = e.date;
+      const d = new Date(e.date + "T00:00"), w = d.getDay(), hn = holidayName(e.date);
+      h += `<div class="lh${w===0||hn?" sun":w===6?" sat":""}">${d.getDate()}日(${"日月火水木金土"[w]})` +
+        (hn ? `<span class="hn">${esc(hn)}</span>` : "") + (e.date === todayS ? `<span class="tdy">今日</span>` : "") + `</div>`;
+    }
+    h += itemHtml(e);
+  }
+  $("#list").innerHTML = h;
+}
+$("#bView").onclick = () => { view = view === "list" ? "cal" : "list"; try { localStorage.setItem("view", view); } catch (e) {} render(); window.scrollTo(0, 0); };
+$("#list").onclick = e => {
+  const it = e.target.closest(".it"); if (it) return openDetail(it.dataset.id);
+  if (e.target.closest("#bAdd2")) {
+    const pre = `${cur.getFullYear()}-${pad(cur.getMonth()+1)}-`;
+    openEvent(null, selDate.startsWith(pre) ? selDate : pre + "01");
+  }
+};
+
 $("#dayList").onclick = e => { const it = e.target.closest(".it"); if (it) openDetail(it.dataset.id); };
 $("#bAdd").onclick = () => openEvent(null, selDate);
 
@@ -486,10 +625,13 @@ $("#bEdit").onclick = () => { const id = viewId; $("#detDlg").close(); openEvent
 
 /* ---------- 参加可否 ---------- */
 const rsButtons = my => Object.entries(RS).map(([k, l]) => `<button type="button" data-s="${k}" class="${my===k?"on":""}">${l}</button>`).join("");
+const colorOf = id => /^#[0-9a-f]{6}$/i.test(colors[id] || "") ? colors[id] : "#8a96a3";   // 未設定はグレー
 const rsNames = map => Object.entries(RS).map(([k, l]) => {
-  const ns = Object.entries(map).filter(([, v]) => v.s === k).map(([id, v]) => esc(names[id] || v.n));
-  return ns.length ? `${l}(${ns.length}): ${ns.join("、")}` : "";
-}).filter(Boolean).join("<br>") || "まだ回答がありません";
+  const ps = Object.entries(map).filter(([, v]) => v.s === k);
+  if (!ps.length) return "";
+  return `<div class="rsg"><b>${l}(${ps.length})</b>` +
+    ps.map(([id, v]) => `<span class="who"><i style="background:${colorOf(id)}"></i>${esc(names[id] || v.n)}</span>`).join("") + `</div>`;
+}).filter(Boolean).join("") || "まだ回答がありません";
 function renderRsvp() { $("#rs").innerHTML = rsButtons(pendingRsvp); }   // 新規作成フォーム用(保存時にまとめて登録)
 $("#rs").onclick = e => { const s = e.target.dataset.s; if (!s) return; pendingRsvp = pendingRsvp === s ? null : s; renderRsvp(); };
 $("#dRs").onclick = async e => {
