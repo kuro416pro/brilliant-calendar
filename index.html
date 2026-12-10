@@ -6,8 +6,8 @@
 <title>BRILLI@NT Calendar</title>
 <script>try{var t=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--onacc:#fff;--card:#fff;--dim:#f8fafb;--inp:#fff;--sunc:#c0392b;--satc:#2468b0;--danger:#b3261e}
-:root[data-theme=dark]{--bg:#000;--ink:#ececec;--sub:#9a9a9a;--line:#2e2e2e;--acc:#ececec;--onacc:#000;--card:#121212;--dim:#080808;--inp:#000;--sunc:#ff7a70;--satc:#6fb0ff;--danger:#ff6b60;color-scheme:dark}
+:root{--bg:#f2f5f8;--ink:#1c2630;--sub:#6b7885;--line:#d9e0e7;--acc:#2f5d8a;--onacc:#fff;--card:#fff;--dim:#f8fafb;--inp:#fff;--sunc:#c0392b;--satc:#2468b0;--danger:#b3261e;--band:#1c2630;--bh:48px}
+:root[data-theme=dark]{--bg:#000;--ink:#ececec;--sub:#9a9a9a;--line:#2e2e2e;--acc:#ececec;--onacc:#000;--card:#121212;--dim:#080808;--inp:#000;--sunc:#ff7a70;--satc:#6fb0ff;--danger:#ff6b60;--band:#1a1a1a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif}
 [hidden]{display:none!important}
@@ -20,7 +20,18 @@ label.f{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
 #login h1{font-size:20px;margin:0 0 4px}
 #login .row{display:flex;gap:8px;margin-top:14px}#login .row button{flex:1}
 #err{color:var(--danger);font-size:13px;min-height:20px;margin-top:8px}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+header{position:sticky;top:calc(var(--bh) + env(safe-area-inset-top));z-index:5;display:flex;align-items:center;gap:6px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+#band{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;height:calc(var(--bh) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0;background:var(--band);color:#fff;border-bottom:1px solid rgba(255,255,255,.12)}
+#band b{font-size:17px;letter-spacing:.02em;margin-right:auto;white-space:nowrap}
+#band button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+#band #bMenu{font-size:20px;line-height:1;padding:6px 11px}
+#drawerBg{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#drawerBg.open{opacity:1;visibility:visible}
+#drawer{position:fixed;top:0;left:0;bottom:0;z-index:20;width:min(290px,82vw);background:var(--card);border-right:1px solid var(--line);transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-y:auto;display:flex;flex-direction:column}
+#drawer.open{transform:none;visibility:visible}
+#drawer .dhd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+#drawer .mi.out{margin-top:auto;border-top:1px solid var(--line);border-bottom:0;color:var(--danger)}
+#drawer .mi{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:15px 16px}
 header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 header h2 select{width:auto;display:inline-block;padding:2px 4px;margin:0 2px;font:inherit;font-weight:700;border-radius:8px;cursor:pointer}
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
@@ -72,10 +83,13 @@ dialog h3{margin:0 0 4px;font-size:17px}
 @media (max-width:600px){
   body{font-size:14px}
   input,select,textarea{font-size:16px}
-  header{flex-wrap:wrap;gap:6px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
-  header h2{flex:0 0 100%;order:-1;margin:0;font-size:17px}
+  :root{--bh:44px}
+  header{gap:6px;padding:8px 10px}
+  header h2{margin:0 auto 0 4px;font-size:17px}
   header button{padding:6px 9px;font-size:13px}
-  #bTheme{margin-left:auto}
+  #band{padding-left:10px;padding-right:10px;gap:6px}
+  #band b{font-size:15px}
+  #band button{padding:5px 8px;font-size:12px}
   .wd{font-size:11px;padding:4px 0}
   .cell{min-height:78px;padding:2px}
   .n{font-size:11px;min-width:20px}
@@ -100,15 +114,25 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <div class="row"><button class="pri" id="bLogin">ログイン</button><button id="bSign">新規登録</button></div>
 </div>
 
+<div id="band" hidden>
+  <button id="bMenu" aria-label="メニュー">☰</button>
+  <b>BRILLI@NT Calendar</b>
+  <button id="bTheme">ダーク</button>
+</div>
+
+<div id="drawerBg"></div>
+<nav id="drawer" aria-label="メニュー">
+  <div class="dhd"><b>メニュー</b><button id="dwClose" aria-label="閉じる">✕</button></div>
+  <button class="mi" id="bName">設定</button>
+  <button class="mi out" id="bOut">ログアウト</button>
+</nav>
+
 <div id="app" hidden>
   <header>
     <button id="prev" aria-label="前の月">‹</button>
     <button id="next" aria-label="次の月">›</button>
     <h2 id="ttl"><select id="selY" aria-label="年"></select>年<select id="selM" aria-label="月"></select>月</h2>
     <button id="today">今日</button>
-    <button id="bTheme">ダーク</button>
-    <button id="bName">設定</button>
-    <button id="bOut">ログアウト</button>
   </header>
   <div id="grid"></div>
   <section id="day">
@@ -202,6 +226,13 @@ $("#bTheme").onclick = () => {
   render();
 };
 
+/* ---------- ハンバーガーメニュー ---------- */
+const drawer = $("#drawer"), drawerBg = $("#drawerBg");
+const setDrawer = o => { drawer.classList.toggle("open", o); drawerBg.classList.toggle("open", o); };
+$("#bMenu").onclick = () => setDrawer(!drawer.classList.contains("open"));
+$("#dwClose").onclick = drawerBg.onclick = () => setDrawer(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") setDrawer(false); });
+
 /* ---------- ログイン ---------- */
 const errMsg = c => ({
   "auth/invalid-credential":"メールアドレスかパスワードが違います",
@@ -220,8 +251,8 @@ $("#bSign").onclick = () => doAuth(createUserWithEmailAndPassword);
 $("#bOut").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, u => {
-  user = u; asked = false;
-  $("#login").hidden = !!u; $("#app").hidden = !u;
+  user = u; asked = false; setDrawer(false);
+  $("#login").hidden = !!u; $("#app").hidden = !u; $("#band").hidden = !u;
   unsubs.forEach(f => f()); unsubs = [];
   if (!u) return;
   unsubs.push(onSnapshot(collection(db, "events"), s => {   // リアルタイム同期
@@ -238,7 +269,7 @@ onAuthStateChanged(auth, u => {
 /* ---------- 設定(表示名・週の始まり) ---------- */
 const markWs = () => document.querySelectorAll("#wsSel button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === pendWs));
 function openName() { $("#nmIn").value = names[user.uid] || ""; pendWs = ws; markWs(); $("#nmDlg").showModal(); }
-$("#bName").onclick = openName;
+$("#bName").onclick = () => { setDrawer(false); openName(); };
 $("#wsSel").onclick = e => { if (e.target.dataset.w == null) return; pendWs = Number(e.target.dataset.w); markWs(); };
 $("#nmLater").onclick = () => $("#nmDlg").close();
 $("#nmSave").onclick = async () => {
