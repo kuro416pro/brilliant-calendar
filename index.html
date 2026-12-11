@@ -240,18 +240,18 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <section id="list" hidden></section>
   </div>
   <section id="page" hidden>
-    <div class="pg-h"><button id="pgBack">‹ 戻る</button><h2>設定</h2></div>
+    <div class="pg-h"><h2>設定</h2></div>
     <label class="f">週の始まり</label>
     <div class="rs" id="wsSel"><button type="button" data-w="0">日曜</button><button type="button" data-w="1">月曜</button></div>
     <div class="acts"><span class="sp"></span><button type="button" class="pri" id="wsSave">保存</button></div>
   </section>
   <section id="pageCard" hidden>
-    <div class="pg-h"><button id="cdBack">‹ 戻る</button><h2>名刺</h2></div>
+    <div class="pg-h"><h2>名刺</h2></div>
     <div id="pfFields"></div>
     <div class="acts"><span class="sp"></span><button type="button" class="pri" id="cardSave">保存</button></div>
   </section>
   <section id="pageBd" hidden>
-    <div class="pg-h"><button id="bdBack">‹ 戻る</button><h2>誕生日カレンダー</h2></div>
+    <div class="pg-h"><h2>誕生日カレンダー</h2></div>
     <header class="bdhead">
       <button type="button" id="bdPrev" aria-label="前の月">‹</button>
       <button type="button" id="bdNext" aria-label="次の月">›</button>
@@ -274,7 +274,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <section id="bdDay"><div class="dh"><h3 id="bdTtl"></h3></div><div id="bdList"></div></section>
   </section>
   <section id="pageIdol" hidden>
-    <div class="pg-h"><button id="idBack">‹ 戻る</button><h2>アイドル一覧</h2></div>
+    <div class="pg-h"><h2>アイドル一覧</h2></div>
     <input id="idSearch" type="search" placeholder="名前・ふりがな・声優名で検索" autocomplete="off">
     <div id="idChips" class="chips" style="margin-top:10px"></div>
     <div class="idbar"><select id="idSort"><option value="brand">ブランド順</option><option value="kana">ふりがな順</option><option value="bday">誕生日順</option></select><span class="hint" id="idCount"></span></div>
@@ -994,7 +994,6 @@ function closePage() {
 window.addEventListener("hashchange", route);
 $("#bCard").onclick = () => openPage("card");
 $("#bName").onclick = () => openPage("settings");
-$("#pgBack").onclick = $("#cdBack").onclick = $("#idBack").onclick = $("#bdBack").onclick = closePage;
 $("#pfFields").oninput = e => {
   dirty = true; const t = e.target;
   if (t.dataset.pick) $(`#pfFields [data-k="${t.dataset.pick}"]`).value = t.value;                 // 色の選択 → コード欄
