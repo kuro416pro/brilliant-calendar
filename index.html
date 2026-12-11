@@ -110,13 +110,13 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .lh.sun{color:var(--sunc)}.lh.sat{color:var(--satc)}
 .tdy{margin-left:8px;font-size:11px;font-weight:600;background:var(--acc);color:var(--onacc);border-radius:8px;padding:0 7px}
 #list{padding:14px 2px calc(28px + env(safe-area-inset-bottom))}
-#filterPanel{position:absolute;top:100%;right:0;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
-#bFilter.pri{font-weight:600}
-#bFilter .fi{vertical-align:-2px;margin-right:2px}
-#bFilter .ft{display:none}
-#bView{display:inline-grid}
-#bView span{grid-area:1/1;text-align:center}
-#bView span.off{visibility:hidden}
+#filterPanel,#bdFPanel{position:absolute;top:100%;right:0;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
+#bFilter.pri,#bdFilter.pri{font-weight:600}
+#bFilter .fi,#bdFilter .fi{vertical-align:-2px;margin-right:2px}
+#bFilter .ft,#bdFilter .ft{display:none}
+#bView,#bdView{display:inline-grid}
+#bView span,#bdView span{grid-area:1/1;text-align:center}
+#bView span.off,#bdView span.off{visibility:hidden}
 .idc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:10px;padding:10px 12px;min-width:0;overflow-wrap:anywhere;word-break:break-word;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 110px}
 .idc:hover{border-color:var(--bc)}
 .idc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -179,7 +179,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
   header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
   header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
   #ymBtn,#bdYm{font-size:13px;padding:6px 6px;min-width:0;flex:1 1 auto}
-  #filterPanel,#ymPanel,#bdPanel{left:0;width:auto;border-radius:0 0 12px 12px}
+  #filterPanel,#ymPanel,#bdPanel,#bdFPanel{left:0;width:auto;border-radius:0 0 12px 12px}
   #login{margin:8vh 16px}
 }
 @media (max-width:640px){#idList{grid-template-columns:minmax(0,1fr)}}
@@ -261,9 +261,16 @@ dialog h3{margin:0 0 4px;font-size:17px}
         <div class="acts" style="margin-top:10px"><span class="sp"></span><button type="button" id="bdClose">完了</button></div>
       </div>
       <button type="button" id="bdToday">今日</button>
+      <button type="button" id="bdView"><span id="bdvL">リスト</span><span id="bdvC" class="off">カレンダー</span></button>
+      <button type="button" id="bdFilter" aria-label="フィルタ"><span class="ft">フィルタ</span><svg class="fi" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg><span id="bdFCnt"></span></button>
+      <div id="bdFPanel" hidden>
+        <div class="hint">ブランドで絞り込み(複数選択可)</div>
+        <div id="bdChips" class="chips" style="margin-top:8px"></div>
+        <div class="acts" style="margin-top:12px"><button type="button" id="bdFClear">すべて解除</button><span class="sp"></span><button type="button" id="bdFClose">閉じる</button></div>
+      </div>
     </header>
-    <div id="bdChips" class="chips" style="margin-top:10px"></div>
     <div id="bdGrid"></div>
+    <div id="bdMonth" hidden></div>
     <section id="bdDay"><div class="dh"><h3 id="bdTtl"></h3></div><div id="bdList"></div></section>
   </section>
   <section id="pageIdol" hidden>
@@ -841,6 +848,8 @@ $("#idList").onkeydown = e => { if (e.key !== "Enter" && e.key !== " ") return; 
 /* ---------- 誕生日カレンダー(メニューから開く専用画面・読み取り専用) ---------- */
 let bdCur = new Date(new Date().getFullYear(), new Date().getMonth(), 1), bdSel = ymd(new Date());
 const bdFilt = new Set();
+let bdView = "cal";
+try { bdView = localStorage.getItem("bdview") === "list" ? "list" : "cal"; } catch (e) {}
 /* ---------- 今日のアイドル(その日の最初のログインで、全アイドルから日替わりで1人を表示) ---------- */
 function todayIdol(key) {                      // 日付から決めるので、同じ日は誰が開いても同じアイドルになる
   let h = 2166136261;
@@ -882,6 +891,24 @@ function renderBd() {
         return `<div class="ev all${lum(c) > 235 ? " lt" : ""}" data-n="${n}" style="background:${c};--t:${textOn(c)}">${esc(IDOLS[n].n)}</div>`; }).join("") + `</div>`;
   }
   $("#bdGrid").innerHTML = h;
+  const lv = bdView === "list";
+  $("#bdvL").classList.toggle("off", lv); $("#bdvC").classList.toggle("off", !lv);
+  $("#bdGrid").hidden = $("#bdDay").hidden = lv; $("#bdMonth").hidden = !lv;
+  $("#bdFilter").classList.toggle("pri", bdFilt.size > 0); $("#bdFCnt").textContent = bdFilt.size ? bdFilt.size : "";
+  if (lv) {                                         // 月ごとのリスト(誕生日がある日だけ、日付順)
+    let n = 0, body = "";
+    for (let d = 1, N = new Date(y, m + 1, 0).getDate(); d <= N; d++) {
+      const s = `${y}-${pad(m + 1)}-${pad(d)}`, ids = on(s.slice(5)); if (!ids.length) continue;
+      n += ids.length;
+      const dt = new Date(y, m, d), w = dt.getDay(), hn = holidayName(s);
+      body += `<div class="lh${w===0||hn?" sun":w===6?" sat":""}">${d}日(${"日月火水木金土"[w]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "") + (s === todayS ? `<span class="tdy">今日</span>` : "") + `</div>` +
+        ids.map(k => { const i = IDOLS[k], c = bdColor(k), b = tabById(i.br);
+          return `<div class="it" data-n="${k}"><div class="bar" style="background:${c}"></div><div class="tm">誕生日</div><div class="bd"><div class="tt">${esc(i.n)}</div><div class="sb">${[b && esc(b.name), i.cv && i.cv !== "-" && esc(i.cv)].filter(Boolean).join("　")}</div></div></div>`; }).join("");
+    }
+    $("#bdMonth").innerHTML = `<div class="dh"><h3>${m + 1}月の誕生日(${n}人)</h3></div>` +
+      (bdFilt.size ? `<div class="hint" style="margin-top:6px">絞り込み中: ${[...bdFilt].map(tabById).filter(Boolean).map(t => esc(t.name)).join("、")}</div>` : "") +
+      (n ? body : `<div class="hint" style="margin-top:12px">この月の誕生日はありません</div>`);
+  }
   const sd = new Date(bdSel + "T00:00"), hn = holidayName(bdSel), list = on(bdSel.slice(5));
   $("#bdTtl").innerHTML = `${sd.getMonth()+1}月${sd.getDate()}日(${"日月火水木金土"[sd.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
   $("#bdList").innerHTML = list.length ? list.map(n => { const i = IDOLS[n], c = bdColor(n), b = tabById(i.br);
@@ -910,7 +937,7 @@ bwY.onscroll = bwM.onscroll = () => {
 };
 bwY.onclick = e => { const i = [...bwY.children].indexOf(e.target); if (i >= 0) bwY.scrollTo({top: i * ROW, behavior: "smooth"}); };
 bwM.onclick = e => { const i = [...bwM.children].indexOf(e.target); if (i >= 0) bwM.scrollTo({top: i * ROW, behavior: "smooth"}); };
-$("#bdYm").onclick = () => { $("#bdPanel").hidden = !$("#bdPanel").hidden; if (!$("#bdPanel").hidden) syncBdWheel(); };
+$("#bdYm").onclick = () => { $("#bdFPanel").hidden = true; $("#bdPanel").hidden = !$("#bdPanel").hidden; if (!$("#bdPanel").hidden) syncBdWheel(); };
 $("#bdClose").onclick = () => { $("#bdPanel").hidden = true; };
 document.addEventListener("click", e => { if (!$("#bdPanel").hidden && !e.target.closest("#bdPanel, #bdYm")) $("#bdPanel").hidden = true; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#bdPanel").hidden = true; });
@@ -921,6 +948,12 @@ $("#bdGrid").onclick = e => {
   if (c) { bdSel = c.dataset.d; const d = new Date(bdSel + "T00:00"); if (d.getMonth() !== bdCur.getMonth()) bdCur = new Date(d.getFullYear(), d.getMonth(), 1); renderBd(); }
   if (ev) openIdol(Number(ev.dataset.n));
 };
+$("#bdMonth").onclick = e => { const it = e.target.closest(".it"); if (it) openIdol(Number(it.dataset.n)); };
+$("#bdView").onclick = () => { bdView = bdView === "list" ? "cal" : "list"; try { localStorage.setItem("bdview", bdView); } catch (e) {} renderBd(); window.scrollTo(0, 0); };
+$("#bdFilter").onclick = () => { $("#bdPanel").hidden = true; $("#bdFPanel").hidden = !$("#bdFPanel").hidden; };
+$("#bdFClear").onclick = () => { bdFilt.clear(); renderBd(); };
+$("#bdFClose").onclick = () => { $("#bdFPanel").hidden = true; };
+document.addEventListener("click", e => { if (!$("#bdFPanel").hidden && !e.target.closest("#bdFPanel, #bdFilter")) $("#bdFPanel").hidden = true; });
 $("#bdList").onclick = e => { const it = e.target.closest(".it"); if (it) openIdol(Number(it.dataset.n)); };
 
 /* ---------- 専用画面(メニューから開く) ---------- */
