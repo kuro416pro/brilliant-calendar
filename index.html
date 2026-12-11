@@ -295,6 +295,13 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <div id="idolBody"></div>
 </dialog>
 
+<dialog id="todayDlg">
+  <h3>今日のアイドル</h3>
+  <div class="hint" id="tdSub"></div>
+  <div id="tdList"></div>
+  <div class="acts"><span class="sp"></span><button type="button" class="pri" id="tdClose">閉じる</button></div>
+</dialog>
+
 <dialog id="castDlg">
   <h3>出演者を選ぶ</h3>
   <input id="cpSearch" type="search" placeholder="名前・ふりがな・声優名で検索" autocomplete="off">
@@ -769,6 +776,7 @@ onAuthStateChanged(auth, u => {
   $("#login").hidden = !!u; $("#app").hidden = !u; $("#band").hidden = !u;
   unsubs.forEach(f => f()); unsubs = [];
   if (!u) return;
+  setTimeout(maybeToday, 900);
   unsubs.push(onSnapshot(collection(db, "events"), s => {   // リアルタイム同期
     events = s.docs.map(d => ({id: d.id, ...d.data()}));
     render();
@@ -830,6 +838,29 @@ $("#idList").onkeydown = e => { if (e.key !== "Enter" && e.key !== " ") return; 
 /* ---------- 誕生日カレンダー(メニューから開く専用画面・読み取り専用) ---------- */
 let bdCur = new Date(new Date().getFullYear(), new Date().getMonth(), 1), bdSel = ymd(new Date());
 const bdFilt = new Set();
+/* ---------- 今日のアイドル(その日の最初のログインで、全アイドルから日替わりで1人を表示) ---------- */
+function todayIdol(key) {                      // 日付から決めるので、同じ日は誰が開いても同じアイドルになる
+  let h = 2166136261;
+  for (const ch of key + "|brilliant") { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13;
+  return (h >>> 0) % IDOLS.length;
+}
+function maybeToday() {
+  if (location.hash || document.querySelector("dialog[open]")) return;
+  const t = new Date(), key = ymd(t);
+  try { if (localStorage.getItem("tdy") === key) return; localStorage.setItem("tdy", key); } catch (e) {}   // 1日1回(この端末で)
+  const n = todayIdol(key), i = IDOLS[n], b = tabById(i.br), c = dc(b?.color || "#8a96a3");
+  $("#tdSub").textContent = `${t.getMonth() + 1}月${t.getDate()}日の1人`;
+  const sw = /^#[0-9a-f]{6}$/i.test(i.c) ? `<span class="sw" style="background:${i.c}"></span>${esc(i.c)}` : "-";
+  $("#tdList").innerHTML = `<div class="cv link" data-n="${n}" tabindex="0" role="button" style="--bc:${c}"><div class="t"><b style="font-size:19px">${esc(i.n)}</b>` +
+    `<small style="display:block;color:var(--sub);font-size:12px">${esc(i.k)}　${esc(b?.name || "")}</small>` +
+    `<div style="margin-top:8px;font-size:14px">誕生日: ${esc(i.b) || "-"}<br>声優: ${esc(i.cv) || "-"}<br>イメージカラー: ${sw}</div>` +
+    `<small style="display:block;color:var(--sub);margin-top:8px">押すと詳細を見られます</small></div></div>`;
+  $("#todayDlg").showModal();
+}
+$("#tdList").onclick = e => { const c = e.target.closest(".cv.link"); if (c) openIdol(Number(c.dataset.n)); };
+$("#tdList").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const c = e.target.closest(".cv.link"); if (c) openIdol(Number(c.dataset.n)); } };
+$("#tdClose").onclick = () => $("#todayDlg").close();
 const bdColor = n => dc(tabById(IDOLS[n].br)?.color || "#8a96a3");
 function renderBd() {
   const y = bdCur.getFullYear(), m = bdCur.getMonth();
