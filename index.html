@@ -56,6 +56,12 @@ header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
 .wd{background:var(--card);text-align:center;font-size:12px;padding:6px 0;color:var(--sub)}
 .wd.sun{color:var(--sunc)}.wd.sat{color:var(--satc)}
+#bdGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
+.bdnav{display:flex;align-items:center;gap:6px;margin-top:8px}
+.bdnav select{width:auto;flex:none}
+.bdnav #bdToday{margin-left:auto}
+#bdGrid .ev{cursor:pointer}
+#bdDay{margin-top:14px}
 .cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
 .cell.out{background:var(--dim)}.cell.out .n{opacity:.4}
 .n{display:inline-block;min-width:22px;text-align:center;font-size:12px;border-radius:11px;padding:0 3px}
@@ -120,7 +126,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .idbar{display:flex;align-items:center;gap:10px;margin-top:10px}.idbar select{width:auto}
 .pg-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .pg-h h2{margin:0;font-size:18px}
-#page,#pageCard,#pageIdol{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
+#page,#pageCard,#pageIdol,#pageBd{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
 .cell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 #app{max-width:920px;margin:0 auto;padding:0 16px}
 #app header{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
@@ -152,8 +158,10 @@ dialog h3{margin:0 0 4px;font-size:17px}
   #app{padding:0}
   #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
+  #bdGrid{border-radius:8px}
+  .bdnav button{padding:6px 9px}
   #day{padding-left:12px;padding-right:12px}
-  #page,#pageCard,#pageIdol{padding-left:14px;padding-right:14px}
+  #page,#pageCard,#pageIdol,#pageBd{padding-left:14px;padding-right:14px}
   #list{padding-left:12px;padding-right:12px}
   header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
   header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
@@ -187,6 +195,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <div class="dhd"><b>メニュー</b><button id="dwClose" aria-label="閉じる">✕</button></div>
   <button class="mi" id="bHome">カレンダー</button>
   <button class="mi" id="bCard">名刺</button>
+  <button class="mi" id="bBd">誕生日カレンダー</button>
   <button class="mi" id="bIdol">アイドル一覧</button>
   <button class="mi set" id="bName">設定</button>
   <button class="mi out" id="bOut">ログアウト</button>
@@ -206,7 +215,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <button id="bView">リスト</button>
     <button id="bFilter" aria-label="フィルタ"><span class="ft">フィルタ</span><svg class="fi" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg><span id="fCnt"></span></button>
     <div id="filterPanel" hidden>
-      <div class="hint">ブランド・誕生日で絞り込み(複数選択可)</div>
+      <div class="hint">ブランドで絞り込み(複数選択可)</div>
       <div id="fltChips" class="chips" style="margin-top:8px"></div>
       <div class="acts" style="margin-top:12px"><button type="button" id="fltClear">すべて解除</button><span class="sp"></span><button type="button" id="fltClose">閉じる</button></div>
     </div>
@@ -228,6 +237,18 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <div class="pg-h"><button id="cdBack">‹ 戻る</button><h2>名刺</h2></div>
     <div id="pfFields"></div>
     <div class="acts"><span class="sp"></span><button type="button" class="pri" id="cardSave">保存</button></div>
+  </section>
+  <section id="pageBd" hidden>
+    <div class="pg-h"><button id="bdBack">‹ 戻る</button><h2>誕生日カレンダー</h2></div>
+    <div class="bdnav">
+      <button type="button" id="bdPrev" aria-label="前の月">‹</button>
+      <select id="bdY" aria-label="年"></select><select id="bdM" aria-label="月"></select>
+      <button type="button" id="bdNext" aria-label="次の月">›</button>
+      <button type="button" id="bdToday">今日</button>
+    </div>
+    <div id="bdChips" class="chips" style="margin-top:10px"></div>
+    <div id="bdGrid"></div>
+    <section id="bdDay"><div class="dh"><h3 id="bdTtl"></h3></div><div id="bdList"></div></section>
   </section>
   <section id="pageIdol" hidden>
     <div class="pg-h"><button id="idBack">‹ 戻る</button><h2>アイドル一覧</h2></div>
@@ -287,7 +308,7 @@ const TABS = [
   ["imas",2,"IM@S","#ff74b8"],["765",2,"765AS","#f34f6d"],["cg",2,"Cinderella Girls","#2681c8"],
   ["ml",2,"MILLION LIVE","#ffc30b"],["sidem",2,"SideM","#0fbe94"],["sc",2,"SHINY COLORS","#8dbbff"],
   ["gakumas",2,"学園アイドルマスター","#f39800"],["876",2,"876","#ffa1f2"],["961",2,"961","#000000"],["ex",2,"EX","#656a75"],
-  ["bday",3,"誕生日","#ffffff"]   // 3段目=表示専用(予定の作成・編集では選べない)
+  ["bday",3,"誕生日","#ffffff"]   // 3段目=誕生日カレンダー専用(予定の作成・編集・メインのフィルタには出ません)
 ].map(([id, level, name, color]) => ({id, level, name, color}));
 const RS = {yes: "参加", maybe: "未定", no: "不参加"};
 
@@ -760,6 +781,7 @@ $("#idSearch").oninput = e => { idq = kana(e.target.value); renderIdolList(); };
 $("#idSort").onchange = e => { idSort = e.target.value; renderIdolList(); };
 $("#idChips").onchange = () => { idFilt.clear(); document.querySelectorAll("#idChips input:checked").forEach(c => idFilt.add(c.value)); renderIdolList(); };
 $("#bIdol").onclick = () => openPage("idols");
+$("#bBd").onclick = () => openPage("birthday");
 function openIdol(n) {
   const i = IDOLS[n]; if (!i) return;
   const v = x => esc(x) || "-";
@@ -774,6 +796,50 @@ $("#idolX").onclick = () => $("#idolDlg").close();
 $("#idList").onclick = e => { const c = e.target.closest(".idc"); if (c) openIdol(Number(c.dataset.i)); };
 $("#idList").onkeydown = e => { if (e.key !== "Enter" && e.key !== " ") return; const c = e.target.closest(".idc"); if (c) { e.preventDefault(); openIdol(Number(c.dataset.i)); } };
 
+/* ---------- 誕生日カレンダー(メニューから開く専用画面・読み取り専用) ---------- */
+let bdCur = new Date(new Date().getFullYear(), new Date().getMonth(), 1), bdSel = ymd(new Date());
+const bdFilt = new Set();
+const bdColor = n => dc(tabById(IDOLS[n].br)?.color || "#8a96a3");
+function renderBd() {
+  const y = bdCur.getFullYear(), m = bdCur.getMonth();
+  if (!$("#bdY").options.length) {
+    $("#bdY").innerHTML = Array.from({length: 101}, (_, i) => `<option value="${2000 + i}">${2000 + i}年</option>`).join("");
+    $("#bdM").innerHTML = Array.from({length: 12}, (_, i) => `<option value="${i}">${i + 1}月</option>`).join("");
+  }
+  if (![...$("#bdY").options].some(o => Number(o.value) === y)) $("#bdY").insertAdjacentHTML("beforeend", `<option value="${y}">${y}年</option>`);
+  $("#bdY").value = y; $("#bdM").value = m;
+  $("#bdChips").innerHTML = IDOL_BR.map(t => { const c = dc(t.color);
+    return `<label class="chip" style="--c:${c};--t:${textOn(c)}"><input type="checkbox" value="${t.id}"${bdFilt.has(t.id) ? " checked" : ""}><span>${esc(t.name)}</span></label>`; }).join("");
+  const on = key => (BD[key] || []).filter(n => !bdFilt.size || bdFilt.has(IDOLS[n].br));
+  const lead = (new Date(y, m, 1).getDay() - ws + 7) % 7;
+  const total = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7) * 7, todayS = ymd(new Date());
+  let h = [...Array(7)].map((_, i) => { const w = (i + ws) % 7; return `<div class="wd${w===0?" sun":w===6?" sat":""}">${"日月火水木金土"[w]}</div>`; }).join("");
+  for (let i = 0; i < total; i++) {
+    const d = new Date(y, m, 1 - lead + i), s = ymd(d), wd = d.getDay();
+    h += `<div class="cell${d.getMonth()!==m?" out":""}${s===todayS?" today":""}${s===bdSel?" sel":""}${wd===0?" sun":wd===6?" sat":""}${holidayName(s)?" hol":""}" data-d="${s}"><span class="n">${d.getDate()}</span>` +
+      on(s.slice(5)).map(n => { const c = bdColor(n);
+        return `<div class="ev all${lum(c) > 235 ? " lt" : ""}" data-n="${n}" style="background:${c};--t:${textOn(c)}">${esc(IDOLS[n].n)}</div>`; }).join("") + `</div>`;
+  }
+  $("#bdGrid").innerHTML = h;
+  const sd = new Date(bdSel + "T00:00"), hn = holidayName(bdSel), list = on(bdSel.slice(5));
+  $("#bdTtl").innerHTML = `${sd.getMonth()+1}月${sd.getDate()}日(${"日月火水木金土"[sd.getDay()]})` + (hn ? `<span class="hn">${esc(hn)}</span>` : "");
+  $("#bdList").innerHTML = list.length ? list.map(n => { const i = IDOLS[n], c = bdColor(n), b = tabById(i.br);
+    return `<div class="it" data-n="${n}"><div class="bar" style="background:${c}"></div><div class="tm">誕生日</div><div class="bd"><div class="tt">${esc(i.n)}</div><div class="sb">${[b && esc(b.name), i.cv && i.cv !== "-" && esc(i.cv)].filter(Boolean).join("　")}</div></div></div>`; }).join("")
+    : `<div class="hint" style="margin-top:12px">この日の誕生日はありません</div>`;
+}
+const bdGo = (y, m) => { bdCur = new Date(y, m, 1); bdSel = ymd(bdCur); renderBd(); };
+$("#bdPrev").onclick = () => bdGo(bdCur.getFullYear(), bdCur.getMonth() - 1);
+$("#bdNext").onclick = () => bdGo(bdCur.getFullYear(), bdCur.getMonth() + 1);
+$("#bdY").onchange = $("#bdM").onchange = () => bdGo(Number($("#bdY").value), Number($("#bdM").value));
+$("#bdToday").onclick = () => { const t = new Date(); bdCur = new Date(t.getFullYear(), t.getMonth(), 1); bdSel = ymd(t); renderBd(); };
+$("#bdChips").onchange = () => { bdFilt.clear(); document.querySelectorAll("#bdChips input:checked").forEach(c => bdFilt.add(c.value)); renderBd(); };
+$("#bdGrid").onclick = e => {
+  const ev = e.target.closest(".ev"), c = e.target.closest(".cell");
+  if (c) { bdSel = c.dataset.d; const d = new Date(bdSel + "T00:00"); if (d.getMonth() !== bdCur.getMonth()) bdCur = new Date(d.getFullYear(), d.getMonth(), 1); renderBd(); }
+  if (ev) openIdol(Number(ev.dataset.n));
+};
+$("#bdList").onclick = e => { const it = e.target.closest(".it"); if (it) openIdol(Number(it.dataset.n)); };
+
 /* ---------- 専用画面(メニューから開く) ---------- */
 let navigated = false, dirty = false;
 const markWs = () => document.querySelectorAll("#wsSel button").forEach(b => b.classList.toggle("on", Number(b.dataset.w) === pendWs));
@@ -783,7 +849,7 @@ const PROFILE = [
   {key: "color", label: "マイカラー(参加者の表示で、アイコンの代わりになります)", type: "color"}
 ];
 const HEX = /^#[0-9a-f]{6}$/i;
-const PAGES = {settings: "#page", card: "#pageCard", idols: "#pageIdol"};
+const PAGES = {settings: "#page", card: "#pageCard", idols: "#pageIdol", birthday: "#pageBd"};
 function renderSettings() { pendWs = ws; markWs(); }
 function renderCard() {
   const me = profiles[user?.uid] || {};
@@ -798,7 +864,7 @@ function route() {
   const h = location.hash.slice(1), name = PAGES[h] ? h : "";
   $("#cal").hidden = !!name;
   for (const [k, sel] of Object.entries(PAGES)) $(sel).hidden = k !== name;
-  if (name) { dirty = false; ({card: renderCard, settings: renderSettings, idols: renderIdols})[name](); }
+  if (name) { dirty = false; ({card: renderCard, settings: renderSettings, idols: renderIdols, birthday: renderBd})[name](); }
   window.scrollTo(0, 0);
 }
 function goCal() { setDrawer(false); if (location.hash) location.hash = ""; window.scrollTo(0, 0); }
@@ -812,7 +878,7 @@ function closePage() {
 window.addEventListener("hashchange", route);
 $("#bCard").onclick = () => openPage("card");
 $("#bName").onclick = () => openPage("settings");
-$("#pgBack").onclick = $("#cdBack").onclick = $("#idBack").onclick = closePage;
+$("#pgBack").onclick = $("#cdBack").onclick = $("#idBack").onclick = $("#bdBack").onclick = closePage;
 $("#pfFields").oninput = e => {
   dirty = true; const t = e.target;
   if (t.dataset.pick) $(`#pfFields [data-k="${t.dataset.pick}"]`).value = t.value;                 // 色の選択 → コード欄
@@ -905,13 +971,8 @@ IDOLS.forEach((i, n) => {
 const mkBd = (n, s) => ({id: `bd:${n}:${s}`, virtual: true, ref: n, date: s, allDay: true,
   title: IDOLS[n].n, tab1: "bday", tab2: [], brs: [IDOLS[n].br]});
 const bdFirst = (a, b) => (b.virtual ? 1 : 0) - (a.virtual ? 1 : 0);
-const dayEvents = s => [...events.filter(e => e.date === s), ...(BD[s.slice(5)] || []).map(n => mkBd(n, s))].filter(vis);
-function monthEvents(y, m) {
-  const pre = `${y}-${pad(m + 1)}-`, N = new Date(y, m + 1, 0).getDate();
-  const out = events.filter(e => (e.date || "").startsWith(pre));
-  for (let d = 1; d <= N; d++) { const s = pre + pad(d); (BD[s.slice(5)] || []).forEach(n => out.push(mkBd(n, s))); }
-  return out.filter(vis);
-}
+const dayEvents = s => events.filter(e => e.date === s).filter(vis);   // 誕生日は「誕生日カレンダー」に表示
+const monthEvents = (y, m) => events.filter(e => (e.date || "").startsWith(`${y}-${pad(m + 1)}-`)).filter(vis);
 
 /* ---------- カレンダー描画 ---------- */
 function evColors(e) {
@@ -1046,12 +1107,12 @@ function renderDay() {
 }
 /* ---------- ブランドのフィルタ(第2タブ・複数選択) ---------- */
 let filt = new Set();
-try { filt = new Set(JSON.parse(localStorage.getItem("flt") || "[]").filter(id => tabById(id))); } catch (e) {}
-const tagsOf = e => e.virtual ? [e.tab1, ...e.brs] : (e.tab2 || []);   // 誕生日は「誕生日」+そのアイドルのブランド
+try { filt = new Set(JSON.parse(localStorage.getItem("flt") || "[]").filter(id => tabById(id) && tabById(id).level === 2)); } catch (e) {}
+const tagsOf = e => e.tab2 || [];
 const vis = e => !filt.size || tagsOf(e).some(i => filt.has(i));
 const saveFilt = () => { try { localStorage.setItem("flt", JSON.stringify([...filt])); } catch (e) {} };
 const fltPanel = $("#filterPanel");
-const renderFilter = () => { $("#fltChips").innerHTML = chips(2, "flt", "checkbox", [...filt]) + chips(3, "flt", "checkbox", [...filt]); };
+const renderFilter = () => { $("#fltChips").innerHTML = chips(2, "flt", "checkbox", [...filt]); };
 $("#bFilter").onclick = () => { ymPanel.hidden = true; fltPanel.hidden = !fltPanel.hidden; if (!fltPanel.hidden) renderFilter(); };
 $("#fltChips").onchange = () => {
   filt = new Set([...document.querySelectorAll("#fltChips input:checked")].map(i => i.value));
