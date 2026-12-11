@@ -39,8 +39,8 @@ header{position:sticky;top:calc(var(--bh) + env(safe-area-inset-top));z-index:5;
 #drawer .mi.out{border-top:1px solid var(--line);border-bottom:0;color:var(--danger)}
 #drawer .mi{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:15px 16px}
 header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
-#ymBtn{font:inherit;font-weight:700;padding:5px 12px;white-space:nowrap}
-#ymPanel{position:absolute;top:100%;left:0;width:min(300px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
+#ymBtn,#bdYm{font:inherit;font-weight:700;padding:5px 12px;white-space:nowrap}
+#ymPanel,#bdPanel{position:absolute;top:100%;left:0;width:min(300px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
 .wheel{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;height:108px}
 .wheel::before{content:"";position:absolute;left:8px;right:8px;top:36px;height:36px;border-radius:8px;background:var(--bg)}
 .wheel .col{position:relative;height:108px;width:84px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 28%,#000 72%,transparent)}
@@ -57,9 +57,6 @@ header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 .wd{background:var(--card);text-align:center;font-size:12px;padding:6px 0;color:var(--sub)}
 .wd.sun{color:var(--sunc)}.wd.sat{color:var(--satc)}
 #bdGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
-.bdnav{display:flex;align-items:center;gap:6px;margin-top:8px}
-.bdnav select{width:auto;flex:none}
-.bdnav #bdToday{margin-left:auto}
 #bdGrid .ev{cursor:pointer}
 #bdDay{margin-top:14px}
 .cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
@@ -159,15 +156,14 @@ dialog h3{margin:0 0 4px;font-size:17px}
   #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
   #bdGrid{border-radius:8px}
-  .bdnav button{padding:6px 9px}
   #day{padding-left:12px;padding-right:12px}
   #page,#pageCard,#pageIdol,#pageBd{padding-left:14px;padding-right:14px}
   #list{padding-left:12px;padding-right:12px}
   header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
   header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
-  #ymBtn{font-size:13px;padding:6px 6px;min-width:0;flex:1 1 auto}
+  #ymBtn,#bdYm{font-size:13px;padding:6px 6px;min-width:0;flex:1 1 auto}
   #bFilter .ft{display:none}
-  #filterPanel,#ymPanel{left:0;width:auto;border-radius:0 0 12px 12px}
+  #filterPanel,#ymPanel,#bdPanel{left:0;width:auto;border-radius:0 0 12px 12px}
   #login{margin:8vh 16px}
 }
 @media (max-width:640px){#idList{grid-template-columns:minmax(0,1fr)}}
@@ -240,12 +236,16 @@ dialog h3{margin:0 0 4px;font-size:17px}
   </section>
   <section id="pageBd" hidden>
     <div class="pg-h"><button id="bdBack">‹ 戻る</button><h2>誕生日カレンダー</h2></div>
-    <div class="bdnav">
+    <header class="bdhead">
       <button type="button" id="bdPrev" aria-label="前の月">‹</button>
-      <select id="bdY" aria-label="年"></select><select id="bdM" aria-label="月"></select>
       <button type="button" id="bdNext" aria-label="次の月">›</button>
+      <h2><button type="button" id="bdYm" aria-label="年月を選ぶ"></button></h2>
+      <div id="bdPanel" hidden>
+        <div class="wheel"><div class="col" id="bwY"></div><span>年</span><div class="col m" id="bwM"></div><span>月</span></div>
+        <div class="acts" style="margin-top:10px"><span class="sp"></span><button type="button" id="bdClose">完了</button></div>
+      </div>
       <button type="button" id="bdToday">今日</button>
-    </div>
+    </header>
     <div id="bdChips" class="chips" style="margin-top:10px"></div>
     <div id="bdGrid"></div>
     <section id="bdDay"><div class="dh"><h3 id="bdTtl"></h3></div><div id="bdList"></div></section>
@@ -802,12 +802,8 @@ const bdFilt = new Set();
 const bdColor = n => dc(tabById(IDOLS[n].br)?.color || "#8a96a3");
 function renderBd() {
   const y = bdCur.getFullYear(), m = bdCur.getMonth();
-  if (!$("#bdY").options.length) {
-    $("#bdY").innerHTML = Array.from({length: 101}, (_, i) => `<option value="${2000 + i}">${2000 + i}年</option>`).join("");
-    $("#bdM").innerHTML = Array.from({length: 12}, (_, i) => `<option value="${i}">${i + 1}月</option>`).join("");
-  }
-  if (![...$("#bdY").options].some(o => Number(o.value) === y)) $("#bdY").insertAdjacentHTML("beforeend", `<option value="${y}">${y}年</option>`);
-  $("#bdY").value = y; $("#bdM").value = m;
+  $("#bdYm").textContent = `${y}年 ${m+1}月 ▾`;
+  if (!$("#bdPanel").hidden) syncBdWheel();
   $("#bdChips").innerHTML = IDOL_BR.map(t => { const c = dc(t.color);
     return `<label class="chip" style="--c:${c};--t:${textOn(c)}"><input type="checkbox" value="${t.id}"${bdFilt.has(t.id) ? " checked" : ""}><span>${esc(t.name)}</span></label>`; }).join("");
   const on = key => (BD[key] || []).filter(n => !bdFilt.size || bdFilt.has(IDOLS[n].br));
@@ -830,7 +826,29 @@ function renderBd() {
 const bdGo = (y, m) => { bdCur = new Date(y, m, 1); bdSel = ymd(bdCur); renderBd(); };
 $("#bdPrev").onclick = () => bdGo(bdCur.getFullYear(), bdCur.getMonth() - 1);
 $("#bdNext").onclick = () => bdGo(bdCur.getFullYear(), bdCur.getMonth() + 1);
-$("#bdY").onchange = $("#bdM").onchange = () => bdGo(Number($("#bdY").value), Number($("#bdM").value));
+const ROW = 36, Y0 = 2000, Y1 = 2100;
+const bwY = $("#bwY"), bwM = $("#bwM");
+bwY.innerHTML = Array.from({length: Y1 - Y0 + 1}, (_, i) => `<div>${Y0 + i}</div>`).join("");
+bwM.innerHTML = Array.from({length: 12}, (_, i) => `<div>${i + 1}</div>`).join("");
+function syncBdWheel() {
+  const yi = Math.max(0, Math.min(Y1 - Y0, bdCur.getFullYear() - Y0)), mi = bdCur.getMonth();
+  if (Math.round(bwY.scrollTop / ROW) !== yi) bwY.scrollTop = yi * ROW;
+  if (Math.round(bwM.scrollTop / ROW) !== mi) bwM.scrollTop = mi * ROW;
+}
+let bdWheelTimer;
+bwY.onscroll = bwM.onscroll = () => {
+  clearTimeout(bdWheelTimer);
+  bdWheelTimer = setTimeout(() => {                      // 止まったら確定
+    const y = Y0 + Math.round(bwY.scrollTop / ROW), m = Math.round(bwM.scrollTop / ROW);
+    if (y !== bdCur.getFullYear() || m !== bdCur.getMonth()) bdGo(y, m);
+  }, 150);
+};
+bwY.onclick = e => { const i = [...bwY.children].indexOf(e.target); if (i >= 0) bwY.scrollTo({top: i * ROW, behavior: "smooth"}); };
+bwM.onclick = e => { const i = [...bwM.children].indexOf(e.target); if (i >= 0) bwM.scrollTo({top: i * ROW, behavior: "smooth"}); };
+$("#bdYm").onclick = () => { $("#bdPanel").hidden = !$("#bdPanel").hidden; if (!$("#bdPanel").hidden) syncBdWheel(); };
+$("#bdClose").onclick = () => { $("#bdPanel").hidden = true; };
+document.addEventListener("click", e => { if (!$("#bdPanel").hidden && !e.target.closest("#bdPanel, #bdYm")) $("#bdPanel").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#bdPanel").hidden = true; });
 $("#bdToday").onclick = () => { const t = new Date(); bdCur = new Date(t.getFullYear(), t.getMonth(), 1); bdSel = ymd(t); renderBd(); };
 $("#bdChips").onchange = () => { bdFilt.clear(); document.querySelectorAll("#bdChips input:checked").forEach(c => bdFilt.add(c.value)); renderBd(); };
 $("#bdGrid").onclick = e => {
@@ -1009,7 +1027,6 @@ function render() {
   if (!$("#pageIdol").hidden) renderIdols();
 }
 /* ---------- 年月リール(1つの箱を押すと、年と月のリールが開く) ---------- */
-const ROW = 36, Y0 = 2000, Y1 = 2100;
 const ymPanel = $("#ymPanel"), colY = $("#wY"), colM = $("#wM");
 colY.innerHTML = Array.from({length: Y1 - Y0 + 1}, (_, i) => `<div>${Y0 + i}</div>`).join("");
 colM.innerHTML = Array.from({length: 12}, (_, i) => `<div>${i + 1}</div>`).join("");
