@@ -112,7 +112,10 @@ dialog h3{margin:0 0 4px;font-size:17px}
 #filterPanel{position:absolute;top:100%;right:0;width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.35);z-index:7}
 #bFilter.pri{font-weight:600}
 #bFilter .fi{vertical-align:-2px;margin-right:2px}
-@media (min-width:601px){#bFilter .fi{display:none}}
+#bFilter .ft{display:none}
+#bView{display:inline-grid}
+#bView span{grid-area:1/1;text-align:center}
+#bView span.off{visibility:hidden}
 .idc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:10px;padding:10px 12px;min-width:0;overflow-wrap:anywhere;word-break:break-word;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 110px}
 .idc:hover{border-color:var(--bc)}
 .idc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -175,7 +178,6 @@ dialog h3{margin:0 0 4px;font-size:17px}
   header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
   header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
   #ymBtn,#bdYm{font-size:13px;padding:6px 6px;min-width:0;flex:1 1 auto}
-  #bFilter .ft{display:none}
   #filterPanel,#ymPanel,#bdPanel{left:0;width:auto;border-radius:0 0 12px 12px}
   #login{margin:8vh 16px}
 }
@@ -221,7 +223,7 @@ dialog h3{margin:0 0 4px;font-size:17px}
       <div class="acts" style="margin-top:10px"><span class="sp"></span><button type="button" id="ymClose">完了</button></div>
     </div>
     <button id="today">今日</button>
-    <button id="bView">リスト</button>
+    <button id="bView"><span id="bvL">リスト</span><span id="bvC" class="off">カレンダー</span></button>
     <button id="bFilter" aria-label="フィルタ"><span class="ft">フィルタ</span><svg class="fi" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg><span id="fCnt"></span></button>
     <div id="filterPanel" hidden>
       <div class="hint">ブランドで絞り込み(複数選択可)</div>
@@ -1234,7 +1236,7 @@ try { view = localStorage.getItem("view") === "list" ? "list" : "cal"; } catch (
 function applyView() {
   const l = view === "list";
   $("#grid").hidden = l; $("#day").hidden = l; $("#list").hidden = !l;
-  $("#bView").textContent = l ? "カレンダー" : "リスト";
+  $("#bvL").classList.toggle("off", l); $("#bvC").classList.toggle("off", !l);   // 2つの文字を重ねて、ボタンの幅が変わらないようにする
   $("#fCnt").textContent = filt.size ? `${filt.size}` : "";
   $("#bFilter").classList.toggle("pri", filt.size > 0);
 }
