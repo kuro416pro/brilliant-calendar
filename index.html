@@ -59,6 +59,17 @@ header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 #bdGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
 #bdGrid .ev{cursor:pointer}
 #bdDay{margin-top:14px}
+.castrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#castSum{flex:1;min-width:0;word-break:break-word}
+.cpbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+#cpList{margin-top:6px;max-height:42vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+.cp{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;border-left:5px solid var(--bc)}
+.cp:last-child{border-bottom:0}
+.cp input{width:auto;flex:none}
+.cp .t{min-width:0;flex:1;overflow-wrap:anywhere}
+.cp small{display:block;color:var(--sub);font-size:12px}
+.cv{display:flex;gap:10px;padding:8px 10px;margin-top:6px;border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:10px}
+#cvList{max-height:60vh;overflow-y:auto}
 .cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
 .cell.out{background:var(--dim)}.cell.out .n{opacity:.4}
 .n{display:inline-block;min-width:22px;text-align:center;font-size:12px;border-radius:11px;padding:0 3px}
@@ -269,6 +280,8 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <div id="timeRow" class="times"><input id="fStart" type="time"><span>〜</span><input id="fEnd" type="time"></div>
     <label class="f">第1タブ(必須)</label><div id="t1" class="chips"></div>
     <label class="f">第2タブ(複数選択可・色が決まります)</label><div id="t2" class="chips"></div>
+    <label class="f">出演者</label>
+    <div class="castrow"><button type="button" id="bCast">出演者登録</button><span class="hint" id="castSum"></span></div>
     <label class="f">コメント</label><textarea id="fComment" rows="3"></textarea>
     <div id="rsBox"><label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label><div class="rs" id="rs"></div></div>
     <div class="acts"><button type="button" class="del" id="bDel">削除</button><span class="sp"></span><button type="button" id="evClose">閉じる</button><button class="pri" type="submit">保存</button></div>
@@ -280,12 +293,27 @@ dialog h3{margin:0 0 4px;font-size:17px}
   <div id="idolBody"></div>
 </dialog>
 
+<dialog id="castDlg">
+  <h3>出演者を選ぶ</h3>
+  <input id="cpSearch" type="search" placeholder="名前・ふりがな・声優名で検索" autocomplete="off">
+  <div id="cpChips" class="chips" style="margin-top:8px"></div>
+  <div class="cpbar"><span class="hint" id="cpCount"></span><button type="button" id="cpClear">選択を解除</button></div>
+  <div id="cpList"></div>
+  <div class="acts"><span class="sp"></span><button type="button" class="pri" id="cpDone">完了</button></div>
+</dialog>
+
+<dialog id="castViewDlg">
+  <h3>出演者</h3>
+  <div id="cvList"></div>
+  <div class="acts"><span class="sp"></span><button type="button" id="cvClose">閉じる</button></div>
+</dialog>
+
 <dialog id="detDlg">
   <div id="dBody"></div>
   <label class="f">参加可否(あなたの回答・もう一度押すと取り消し)</label>
   <div class="rs" id="dRs"></div>
   <div class="hint" id="dRsList" style="margin-top:6px"></div>
-  <div class="acts"><span class="sp"></span><button type="button" id="dClose">閉じる</button><button type="button" class="pri" id="bEdit">編集する</button></div>
+  <div class="acts"><button type="button" id="bCastView" hidden>出演者</button><span class="sp"></span><button type="button" id="dClose">閉じる</button><button type="button" class="pri" id="bEdit">編集する</button></div>
 </dialog>
 
 <script type="module">
@@ -755,6 +783,7 @@ onAuthStateChanged(auth, u => {
 /* ---------- アイドル一覧 ---------- */
 const kana = s => String(s || "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, "").toLowerCase();   // カタカナ→ひらがな・空白除去
 const IDOL_BR = TABS.filter(t => IDOLS.some(i => i.br === t.id));
+const IDOL_BY = new Map(IDOLS.map(i => [i.n, i]));      // 出演者は名前で保存(一覧の並びが変わっても大丈夫)
 let idq = "", idSort = "brand";
 const idFilt = new Set();
 const bdKey = b => { const m = /^(\d+)月(\d+)日$/.exec(b || ""); return m ? m[1] * 100 + Number(m[2]) : 9999; };
@@ -1097,9 +1126,35 @@ function openEvent(id, date) {
   $("#t1").innerHTML = chips(1, "t1", "radio", e ? [e.tab1] : []);
   $("#t2").innerHTML = chips(2, "t2", "checkbox", e?.tab2 || []);
   $("#bDel").hidden = !e;
+  formCast = new Set(e?.cast || []); renderCastSum();
   toggleTime(); $("#rsBox").hidden = !!id; renderRsvp();
   $("#evDlg").showModal();
 }
+/* ---------- 出演者(アイドル一覧から選ぶ) ---------- */
+let formCast = new Set(), cpQ = "", cpBr = new Set();
+const brOf = i => tabById(i.br);
+function renderCastSum() {
+  $("#castSum").textContent = formCast.size ? `${formCast.size}人: ${[...formCast].join("、")}` : "未登録";
+  $("#bCast").textContent = formCast.size ? "出演者を変更" : "出演者登録";
+}
+function renderCastPick() {
+  const list = IDOLS.filter(i => (!cpBr.size || cpBr.has(i.br)) && (!cpQ || kana([i.n, i.k, i.cv].join("|")).includes(cpQ)));
+  $("#cpCount").textContent = `選択中 ${formCast.size}人 / 該当 ${list.length}人`;
+  $("#cpList").innerHTML = list.length ? list.map(i => { const b = brOf(i), c = dc(b?.color || "#8a96a3");
+    return `<label class="cp" style="--bc:${c}"><input type="checkbox" value="${esc(i.n)}"${formCast.has(i.n) ? " checked" : ""}><span class="t">${esc(i.n)}<small>${esc(i.k)}　${esc(b?.name || "")}${i.cv && i.cv !== "-" ? "　CV:" + esc(i.cv) : ""}</small></span></label>`; }).join("")
+    : `<div class="hint" style="padding:12px">該当するアイドルがいません</div>`;
+}
+$("#bCast").onclick = () => {
+  cpQ = ""; cpBr.clear(); $("#cpSearch").value = "";
+  $("#cpChips").innerHTML = IDOL_BR.map(t => { const c = dc(t.color);
+    return `<label class="chip" style="--c:${c};--t:${textOn(c)}"><input type="checkbox" value="${t.id}"><span>${esc(t.name)}</span></label>`; }).join("");
+  renderCastPick(); $("#castDlg").showModal(); $("#cpList").scrollTop = 0;
+};
+$("#cpSearch").oninput = e => { cpQ = kana(e.target.value); renderCastPick(); };
+$("#cpChips").onchange = () => { cpBr.clear(); document.querySelectorAll("#cpChips input:checked").forEach(c => cpBr.add(c.value)); renderCastPick(); };
+$("#cpList").onchange = e => { const t = e.target; if (t.type !== "checkbox") return; t.checked ? formCast.add(t.value) : formCast.delete(t.value); renderCastSum(); $("#cpCount").textContent = $("#cpCount").textContent.replace(/選択中 \d+人/, `選択中 ${formCast.size}人`); };
+$("#cpClear").onclick = () => { formCast.clear(); renderCastSum(); renderCastPick(); };
+$("#cpDone").onclick = () => $("#castDlg").close();
 const toggleTime = () => $("#timeRow").hidden = $("#fAll").checked;
 $("#fAll").onchange = toggleTime;
 $("#evClose").onclick = () => { $("#evDlg").close(); if (editId) openDetail(editId); };
@@ -1198,10 +1253,18 @@ function renderDetail() {
   $("#dBody").innerHTML = `<h3>${esc(e.title)}</h3>` + row("日時", when) +
     (e.place ? row("場所", `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener noreferrer">${esc(e.place)}</a>`) : "") + row("タブ", tg) +
     (e.comment ? row("コメント", `<span style="white-space:pre-wrap">${linkify(e.comment)}</span>`) : "");
+  $("#bCastView").hidden = !(e.cast || []).length; $("#bCastView").textContent = `出演者(${(e.cast || []).length})`;
   const map = e.rsvp || {};
   $("#dRs").innerHTML = rsButtons(map[user.uid]?.s);
   $("#dRsList").innerHTML = rsNames(map);
 }
+$("#bCastView").onclick = () => {
+  const e = events.find(x => x.id === viewId); if (!e) return;
+  $("#cvList").innerHTML = (e.cast || []).map(n => { const i = IDOL_BY.get(n), b = i && brOf(i), c = dc(b?.color || "#8a96a3");
+    return `<div class="cv" style="--bc:${c}"><div class="t"><b>${esc(n)}</b>${i ? `<small style="display:block;color:var(--sub);font-size:12px">${esc(i.k)}　${esc(b?.name || "")}${i.cv && i.cv !== "-" ? "　CV:" + esc(i.cv) : ""}</small>` : ""}</div></div>`; }).join("") || `<div class="hint">出演者はいません</div>`;
+  $("#castViewDlg").showModal();
+};
+$("#cvClose").onclick = () => $("#castViewDlg").close();
 $("#dClose").onclick = () => $("#detDlg").close();
 $("#bEdit").onclick = () => { const id = viewId; $("#detDlg").close(); openEvent(id); };
 
@@ -1235,7 +1298,7 @@ $("#evForm").onsubmit = async ev => {
     date: $("#fDate").value, allDay,
     start: allDay ? "" : $("#fStart").value, end: allDay ? "" : $("#fEnd").value,
     tab1: t1, tab2: [...document.querySelectorAll("input[name=t2]:checked")].map(i => i.value),
-    comment: $("#fComment").value.trim(),
+    comment: $("#fComment").value.trim(), cast: [...formCast],
     updatedBy: user.email, updatedAt: serverTimestamp()
   };
   try {
