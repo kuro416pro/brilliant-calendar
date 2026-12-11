@@ -948,7 +948,7 @@ function render() {
   if (!$("#pageIdol").hidden) renderIdols();
 }
 /* ---------- 年月リール(1つの箱を押すと、年と月のリールが開く) ---------- */
-const ROW = 36, Y0 = new Date().getFullYear() - 20, Y1 = new Date().getFullYear() + 20;
+const ROW = 36, Y0 = 2000, Y1 = 2100;
 const ymPanel = $("#ymPanel"), colY = $("#wY"), colM = $("#wM");
 colY.innerHTML = Array.from({length: Y1 - Y0 + 1}, (_, i) => `<div>${Y0 + i}</div>`).join("");
 colM.innerHTML = Array.from({length: 12}, (_, i) => `<div>${i + 1}</div>`).join("");
