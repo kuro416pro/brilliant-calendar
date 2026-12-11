@@ -68,6 +68,8 @@ header h2{margin:0 auto 0 6px;font-size:18px;white-space:nowrap}
 .cp input{width:auto;flex:none}
 .cp .t{min-width:0;flex:1;overflow-wrap:anywhere}
 .cp small{display:block;color:var(--sub);font-size:12px}
+.cv.link{cursor:pointer}
+.cv.link:hover{border-color:var(--bc)}
 .cv{display:flex;gap:10px;padding:8px 10px;margin-top:6px;border:1px solid var(--line);border-left:5px solid var(--bc);border-radius:10px}
 #cvList{max-height:60vh;overflow-y:auto}
 .cell{background:var(--card);min-height:92px;padding:3px;overflow:hidden;cursor:pointer}
@@ -1261,9 +1263,12 @@ function renderDetail() {
 $("#bCastView").onclick = () => {
   const e = events.find(x => x.id === viewId); if (!e) return;
   $("#cvList").innerHTML = (e.cast || []).map(n => { const i = IDOL_BY.get(n), b = i && brOf(i), c = dc(b?.color || "#8a96a3");
-    return `<div class="cv" style="--bc:${c}"><div class="t"><b>${esc(n)}</b>${i ? `<small style="display:block;color:var(--sub);font-size:12px">${esc(i.k)}　${esc(b?.name || "")}${i.cv && i.cv !== "-" ? "　CV:" + esc(i.cv) : ""}</small>` : ""}</div></div>`; }).join("") || `<div class="hint">出演者はいません</div>`;
+    return `<div class="cv${i ? " link" : ""}"${i ? ` data-n="${IDOLS.indexOf(i)}" tabindex="0" role="button"` : ""} style="--bc:${c}"><div class="t"><b>${esc(n)}</b>${i ? `<small style="display:block;color:var(--sub);font-size:12px">${esc(i.k)}　${esc(b?.name || "")}${i.cv && i.cv !== "-" ? "　CV:" + esc(i.cv) : ""}</small>` : ""}</div></div>`; }).join("") || `<div class="hint">出演者はいません</div>`;
   $("#castViewDlg").showModal();
 };
+const openCv = el => { const c = el.closest(".cv.link"); if (c) openIdol(Number(c.dataset.n)); };   // アイドル一覧の詳細を、この上に重ねて表示
+$("#cvList").onclick = e => openCv(e.target);
+$("#cvList").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCv(e.target); } };
 $("#cvClose").onclick = () => $("#castViewDlg").close();
 $("#dClose").onclick = () => $("#detDlg").close();
 $("#bEdit").onclick = () => { const id = viewId; $("#detDlg").close(); openEvent(id); };
