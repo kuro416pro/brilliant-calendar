@@ -141,6 +141,8 @@ dialog h3{margin:0 0 4px;font-size:17px}
 .pg-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .pg-h h2{margin:0;font-size:18px}
 #page,#pageCard,#pageIdol,#pageBd{padding:16px 2px calc(28px + env(safe-area-inset-bottom))}
+#pageBd{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
+#bdDay,#bdMonth{padding:0 2px}
 .cell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 #app{max-width:920px;margin:0 auto;padding:0 16px}
 #app header{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px}
@@ -172,9 +174,10 @@ dialog h3{margin:0 0 4px;font-size:17px}
   #app{padding:0}
   #app header{border:0;border-bottom:1px solid var(--line);border-radius:0}
   #grid{margin-top:0;border-radius:0;border-left:0;border-right:0}
-  #bdGrid{border-radius:8px}
+  #bdGrid{margin-top:0;border-radius:0;border-left:0;border-right:0}
+  #bdDay,#bdMonth{padding:0 14px}
   #day{padding-left:12px;padding-right:12px}
-  #page,#pageCard,#pageIdol,#pageBd{padding-left:14px;padding-right:14px}
+  #page,#pageCard,#pageIdol{padding-left:14px;padding-right:14px}
   #list{padding-left:12px;padding-right:12px}
   header{flex-wrap:nowrap;gap:4px;padding:8px 6px}
   header button{padding:6px 7px;font-size:12px;white-space:nowrap;flex:none}
@@ -251,7 +254,6 @@ dialog h3{margin:0 0 4px;font-size:17px}
     <div class="acts"><span class="sp"></span><button type="button" class="pri" id="cardSave">保存</button></div>
   </section>
   <section id="pageBd" hidden>
-    <div class="pg-h"><h2>誕生日カレンダー</h2></div>
     <header class="bdhead">
       <button type="button" id="bdPrev" aria-label="前の月">‹</button>
       <button type="button" id="bdNext" aria-label="次の月">›</button>
