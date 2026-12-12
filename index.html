@@ -1390,13 +1390,22 @@ $("#bDel").onclick = async () => {
   $("#evDlg").close();
 };
 
-/* ---------- すべてのポップアップ: 背景(外側)を押すと閉じる。内側を押しても閉じない ---------- */
-document.querySelectorAll("dialog").forEach(dlg => {
-  let downOut = false;
-  const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
-  dlg.addEventListener("pointerdown", e => { downOut = outside(e); });                       // 押し始めも外側のときだけ閉じる(文字選択のドラッグで閉じないように)
-  dlg.addEventListener("click", e => { if (downOut && outside(e)) dlg.close(); downOut = false; });
-});
+/* ---------- すべてのポップアップ: 外側(背景)を押すと閉じる。内側を押しても閉じない ----------
+   ポップアップごとではなく、画面全体で押した場所を見る。いちばん上のポップアップの枠の外なら閉じる(上・下・左右どこでも) */
+{
+  let seq = 0;
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this._seq = ++seq; return showModal.call(this); };   // 開いた順を覚える
+  const topDlg = () => [...document.querySelectorAll("dialog[open]")].sort((a, b) => (a._seq || 0) - (b._seq || 0)).pop();
+  const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  let down = null;
+  document.addEventListener("pointerdown", e => { const d = topDlg(); down = d && outside(d, e) ? d : null; }, true);   // 押し始めも外側のときだけ(文字選択のドラッグで閉じないように)
+  document.addEventListener("click", e => {
+    const d = topDlg();
+    if (d && d === down && outside(d, e)) d.close();
+    down = null;
+  }, true);
+}
 </script>
 </body>
 </html>
